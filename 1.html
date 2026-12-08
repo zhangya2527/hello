@@ -2,9 +2,32 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hello World</title>
+    <style>
+        body { background-color: #ffffff; }
+        .field { margin-top: 16px; max-width: 32rem; color: #1a1a1a; }
+        .field label { display: block; margin-bottom: 8px; background-color: #ffffff; }
+        #text-input {
+            box-sizing: border-box;
+            width: 100%;
+            min-height: 44px;
+            padding: 8px 12px;
+            font: inherit;
+            font-size: 16px;
+            color: #1a1a1a;
+            background-color: #ffffff;
+            border: 1px solid #595959;
+            border-radius: 4px;
+        }
+        #text-input:focus { outline: 3px solid #005fcc; outline-offset: 2px; }
+    </style>
 </head>
 <body>
     hello world
+    <div class="field">
+        <label for="text-input">文本内容</label>
+        <input id="text-input" type="text">
+    </div>
 </body>
 </html>

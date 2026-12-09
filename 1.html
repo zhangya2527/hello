@@ -2,9 +2,289 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>Hello World</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Hello World · 圣诞树</title>
+    <style>
+        :root { color-scheme: dark; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; }
+        body {
+            min-height: 100vh;
+            padding: clamp(16px, 4vw, 48px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: clamp(12px, 2.5vw, 24px);
+            font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+            color: #eaf3e6;
+            background: radial-gradient(120% 85% at 50% 100%, #143b26 0%, #0a1c12 48%, #050d08 100%);
+        }
+        h1 {
+            margin: 0;
+            font-size: clamp(1.25rem, 4vw, 2rem);
+            font-weight: 600;
+            letter-spacing: .04em;
+        }
+        .intro {
+            margin: 0;
+            max-width: 32rem;
+            text-align: center;
+            line-height: 1.6;
+            font-size: clamp(.875rem, 2.5vw, 1rem);
+            color: #bed2bc;
+        }
+        /* 舞台保持 3:4，与 SVG viewBox 一致，保证粒子轨迹贴合树形 */
+        .stage {
+            position: relative;
+            width: min(100%, 420px);
+            aspect-ratio: 3 / 4;
+        }
+        .stage > * {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .tree { display: block; }
+        .particles { pointer-events: none; }
+        .motion-toggle {
+            min-height: 44px;
+            padding: 10px 20px;
+            font: inherit;
+            font-size: .9375rem;
+            color: #eaf3e6;
+            background: #163b26;
+            border: 1px solid #4a8a60;
+            border-radius: 999px;
+            cursor: pointer;
+        }
+        .motion-toggle:hover { background: #1e5033; }
+        .motion-toggle:focus-visible { outline: 3px solid #ffd76a; outline-offset: 3px; }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+    </style>
+    <noscript><style>.motion-toggle { display: none; }</style></noscript>
 </head>
 <body>
-    hello world
+    <h1>hello world</h1>
+    <p class="intro">圣诞树亮起来了：光粒子从树底沿螺旋轨迹缓缓上升，最后汇聚到树尖。</p>
+
+    <div class="stage" id="stage">
+        <svg class="tree" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet"
+             role="img" aria-labelledby="tree-title tree-desc">
+            <title id="tree-title">圣诞树</title>
+            <desc id="tree-desc">一棵三层的绿色圣诞树，棕色树干，树尖有一颗金色五角星，枝头点缀着彩灯与挂饰。</desc>
+            <defs>
+                <!-- 逐层提亮的三种绿，让分层是设计而非描边接缝 -->
+                <linearGradient id="foliage-1" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#2f8f52"/><stop offset="1" stop-color="#0c4527"/>
+                </linearGradient>
+                <linearGradient id="foliage-2" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#36a05c"/><stop offset="1" stop-color="#0e4e2c"/>
+                </linearGradient>
+                <linearGradient id="foliage-3" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#3fb168"/><stop offset="1" stop-color="#125534"/>
+                </linearGradient>
+                <radialGradient id="star-glow">
+                    <stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/>
+                    <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
+                </radialGradient>
+            </defs>
+
+            <!-- 地面雪与树干 -->
+            <ellipse cx="150" cy="352" rx="112" ry="13" fill="#dff3e2" opacity=".12"/>
+            <rect x="138" y="318" width="24" height="48" rx="3" fill="#6b4326"/>
+
+            <!-- 三层树冠：自下而上，逐层收窄 -->
+            <polygon points="150,140 250,310 50,310" fill="url(#foliage-1)"/>
+            <polygon points="150,95 222,235 78,235" fill="url(#foliage-2)"/>
+            <polygon points="150,48 196,160 104,160" fill="url(#foliage-3)"/>
+
+            <!-- 静态挂饰（即使无动画/无 canvas 也完整可见） -->
+            <g fill="#ffd76a">
+                <circle cx="118" cy="278" r="4"/><circle cx="186" cy="262" r="4"/>
+                <circle cx="140" cy="230" r="4"/><circle cx="172" cy="198" r="4"/>
+                <circle cx="126" cy="160" r="3.5"/><circle cx="162" cy="132" r="3.5"/>
+            </g>
+            <g fill="#e8615d">
+                <circle cx="160" cy="288" r="4"/><circle cx="108" cy="216" r="4"/>
+                <circle cx="188" cy="176" r="3.5"/>
+            </g>
+            <g fill="#f4fbff">
+                <circle cx="96" cy="292" r="4"/><circle cx="204" cy="292" r="4"/>
+                <circle cx="150" cy="186" r="4"/><circle cx="150" cy="98" r="3.5"/>
+            </g>
+
+            <!-- 树尖星星 -->
+            <circle cx="150" cy="40" r="42" fill="url(#star-glow)"/>
+            <polygon points="150,25 153.82,34.74 164.27,35.37 156.18,42.01 158.82,52.14 150,46.5 141.18,52.14 143.82,42.01 135.73,35.37 146.18,34.74"
+                     fill="#ffd76a" stroke="#fff3c4" stroke-width="1.5"/>
+        </svg>
+        <canvas class="particles" id="particles" aria-hidden="true"></canvas>
+    </div>
+
+    <p class="sr-only">光粒子从圣诞树最底部出发，沿着树身一圈圈螺旋上升，逐渐收拢并汇聚到树尖的星星处；动画循环播放，可用下方按钮暂停或播放。</p>
+    <button class="motion-toggle" id="motion-toggle" type="button" aria-pressed="true">暂停光粒子</button>
+
+    <script>
+        (function () {
+            'use strict';
+            var stage = document.getElementById('stage');
+            var canvas = document.getElementById('particles');
+            var toggle = document.getElementById('motion-toggle');
+            var ctx = canvas.getContext ? canvas.getContext('2d') : null;
+            if (!ctx) { toggle.hidden = true; return; }
+
+            var TAU = Math.PI * 2;
+            var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+            var colors = ['#ffd76a', '#fff6cf', '#a9f0b6'];
+            var sprites = colors.map(function (color) {
+                var s = document.createElement('canvas');
+                s.width = s.height = 64;
+                var c = s.getContext('2d');
+                var g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+                g.addColorStop(0, '#ffffff');
+                g.addColorStop(0.18, color);
+                g.addColorStop(1, 'rgba(0,0,0,0)');
+                c.fillStyle = g;
+                c.fillRect(0, 0, 64, 64);
+                return s;
+            });
+
+            // 以 SVG viewBox(300x400) 为坐标基准，缩放后与树形对齐
+            var geom = { scale: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
+            var CX = 150, BASE_Y = 306, APEX_Y = 44, BASE_R = 96, TURNS = 3.2;
+            var particles = [];
+            var raf = 0, last = 0, playing = false, userStarted = false;
+
+            function randomParticle() {
+                return {
+                    t: Math.random(),
+                    speed: 0.085 + Math.random() * 0.075,   // 每秒上升比例，约 6~12 秒从底到顶
+                    phase: Math.random() * TAU,
+                    color: Math.floor(Math.random() * colors.length),
+                    size: 2 + Math.random() * 2,
+                    alpha: 0.55 + Math.random() * 0.45
+                };
+            }
+
+            function resize() {
+                var rect = stage.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                var dpr = Math.min(window.devicePixelRatio || 1, 2);
+                geom.w = rect.width; geom.h = rect.height; geom.dpr = dpr;
+                canvas.width = Math.round(rect.width * dpr);
+                canvas.height = Math.round(rect.height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                geom.scale = Math.min(rect.width / 300, rect.height / 400);
+                geom.ox = (rect.width - 300 * geom.scale) / 2;
+                geom.oy = (rect.height - 400 * geom.scale) / 2;
+
+                var count = Math.min(110, Math.max(44, Math.round(rect.width / 5)));
+                while (particles.length < count) particles.push(randomParticle());
+                if (particles.length > count) particles.length = count;
+                draw();
+            }
+
+            // t=0 树底，t=1 树尖；半径随高度线性收拢 => 螺旋贴合圆锥形树冠
+            function position(p, t) {
+                var r = BASE_R * (1 - t) * 0.94 + 2;
+                var angle = p.phase + t * TAU * TURNS;
+                var sin = Math.sin(angle), cos = Math.cos(angle);
+                var vx = CX + r * cos;
+                var vy = BASE_Y - t * (BASE_Y - APEX_Y) + r * sin * 0.16; // 轻微透视，让螺旋更立体
+                return {
+                    x: geom.ox + vx * geom.scale,
+                    y: geom.oy + vy * geom.scale,
+                    front: (sin + 1) / 2,   // 朝向观察者的一面更亮更大
+                    fade: Math.min(1, t / 0.08) * Math.min(1, (1 - t) / 0.18)
+                };
+            }
+
+            function dot(p, t, opacityScale) {
+                var q = position(p, t);
+                if (q.fade <= 0) return;
+                var a = p.alpha * q.fade * opacityScale * (0.55 + 0.45 * q.front);
+                if (a <= 0) return;
+                // 越接近树尖光点越小，螺旋收拢时不会在星星处糊成一团白光
+                var d = (p.size * (0.8 + 0.4 * q.front)) * 7 * (0.45 + 0.55 * (1 - t));
+                ctx.globalAlpha = a;
+                ctx.drawImage(sprites[p.color], q.x - d / 2, q.y - d / 2, d, d);
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, geom.w, geom.h);
+                ctx.globalCompositeOperation = 'lighter';
+                for (var i = 0; i < particles.length; i++) {
+                    var p = particles[i];
+                    dot(p, Math.max(0, p.t - 0.014), 0.3); // 淡淡的拖尾
+                    dot(p, p.t, 1);
+                }
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = 1;
+            }
+
+            function frame(now) {
+                var dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
+                last = now;
+                for (var i = 0; i < particles.length; i++) {
+                    var p = particles[i];
+                    p.t += p.speed * dt;
+                    if (p.t > 1) {
+                        p.t -= 1;
+                        p.phase = Math.random() * TAU;
+                        p.color = Math.floor(Math.random() * colors.length);
+                    }
+                }
+                draw();
+                raf = requestAnimationFrame(frame);
+            }
+
+            function stopLoop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } last = 0; }
+
+            function sync() {
+                var active = playing && !document.hidden;
+                if (active && !raf) raf = requestAnimationFrame(frame);
+                if (!active && raf) stopLoop();
+                toggle.textContent = playing ? '暂停光粒子' : '播放光粒子';
+                toggle.setAttribute('aria-pressed', String(playing));
+                if (!playing) draw();  // 暂停/减少动态效果时保留一帧静态粒子
+            }
+
+            function setPlaying(value) {
+                playing = value;
+                sync();
+            }
+
+            toggle.addEventListener('click', function () {
+                userStarted = true;               // 用户主动启动优先于系统减少动态偏好
+                setPlaying(!playing);
+            });
+            document.addEventListener('visibilitychange', sync);
+            if (reduceMotion && reduceMotion.addEventListener) {
+                reduceMotion.addEventListener('change', function (e) {
+                    if (!userStarted) setPlaying(!e.matches);
+                });
+            }
+            if (window.ResizeObserver) {
+                new ResizeObserver(resize).observe(stage);
+            } else {
+                window.addEventListener('resize', resize);
+            }
+
+            resize();
+            setPlaying(!(reduceMotion && reduceMotion.matches)); // 尊重 prefers-reduced-motion
+        })();
+    </script>
 </body>
 </html>

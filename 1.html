@@ -1,290 +1,1147 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="data:,">
-    <title>Hello World · 圣诞树</title>
-    <style>
-        :root { color-scheme: dark; }
-        * { box-sizing: border-box; }
-        html, body { margin: 0; }
-        body {
-            min-height: 100vh;
-            padding: clamp(16px, 4vw, 48px);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: clamp(12px, 2.5vw, 24px);
-            font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
-            color: #eaf3e6;
-            background: radial-gradient(120% 85% at 50% 100%, #143b26 0%, #0a1c12 48%, #050d08 100%);
-        }
-        h1 {
-            margin: 0;
-            font-size: clamp(1.25rem, 4vw, 2rem);
-            font-weight: 600;
-            letter-spacing: .04em;
-        }
-        .intro {
-            margin: 0;
-            max-width: 32rem;
-            text-align: center;
-            line-height: 1.6;
-            font-size: clamp(.875rem, 2.5vw, 1rem);
-            color: #bed2bc;
-        }
-        /* 舞台保持 3:4，与 SVG viewBox 一致，保证粒子轨迹贴合树形 */
-        .stage {
-            position: relative;
-            width: min(100%, 420px);
-            aspect-ratio: 3 / 4;
-        }
-        .stage > * {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-        }
-        .tree { display: block; }
-        .particles { pointer-events: none; }
-        .motion-toggle {
-            min-height: 44px;
-            padding: 10px 20px;
-            font: inherit;
-            font-size: .9375rem;
-            color: #eaf3e6;
-            background: #163b26;
-            border: 1px solid #4a8a60;
-            border-radius: 999px;
-            cursor: pointer;
-        }
-        .motion-toggle:hover { background: #1e5033; }
-        .motion-toggle:focus-visible { outline: 3px solid #ffd76a; outline-offset: 3px; }
-        .sr-only {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            padding: 0;
-            margin: -1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
-            white-space: nowrap;
-            border: 0;
-        }
-    </style>
-    <noscript><style>.motion-toggle { display: none; }</style></noscript>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05061e">
+<meta name="description" content="代码，也可以这么浪漫 —— 白色线框光螺旋圣诞树与跨年烟花，约 19 秒一次性动画。">
+<link rel="icon" href="data:,">
+<title>代码，也可以这么浪漫 · Merry Christmas 2027</title>
+<style>
+/* ============================================================
+   全屏沉浸式舞台（16:9 为设计基准，竖屏不裁切树）
+   纯 CSS / SVG / Canvas，零外部依赖、零网络请求
+   ============================================================ */
+:root {
+  color-scheme: dark;
+  --horizon: 78%;
+  --tree-top: 9%;
+  --tree-h: 69%;
+  --tree-w: min(62%, 86vh);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { height: 100%; background: #04051a; }
+body {
+  height: 100vh; height: 100dvh;
+  overflow: hidden;
+  background: #04051a;
+  color: #f4f8ff;
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+#stage {
+  position: fixed; inset: 0;
+  width: 100%; height: 100vh; height: 100dvh;
+  overflow: hidden;
+  background: #05061e;
+  isolation: isolate;
+}
+/* 超宽屏时收敛为 16:9 电影画幅，常规宽度直接铺满 */
+@media (min-aspect-ratio: 21/9) and (min-width: 1100px) {
+  #stage {
+    inset: auto; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(100vw, calc(100dvh * 16 / 9));
+    height: 100dvh;
+    box-shadow: 0 0 120px rgba(0,0,0,.9);
+  }
+}
+
+/* ---------- 背景：深蓝紫夜空 + 青绿极光带 + 星空 ---------- */
+.sky {
+  position: absolute; inset: 0; z-index: 0;
+  background:
+    radial-gradient(120% 70% at 50% 78%, rgba(88,52,140,.34) 0%, transparent 62%),
+    radial-gradient(80% 50% at 18% 20%, rgba(30,90,140,.18) 0%, transparent 70%),
+    linear-gradient(180deg, #04031a 0%, #090c31 26%, #17134c 50%, #2b1a5e 68%, #3b2a70 78%, #11103a 78.2%, #090b26 89%, #05061a 100%);
+}
+.aurora {
+  position: absolute; left: -12%; top: -9%; width: 124%; height: 70%; z-index: 1;
+  filter: blur(19px); mix-blend-mode: screen; opacity: .88; pointer-events: none;
+}
+.aurora svg { display: block; width: 100%; height: 100%; }
+.aurora-drift { animation: auroraDrift 17s ease-in-out infinite alternate; }
+@keyframes auroraDrift {
+  from { transform: translate3d(-2%, 0, 0) scaleY(1); }
+  to   { transform: translate3d(3%, 2%, 0) scaleY(1.09); }
+}
+.stars, .stars2 { position: absolute; inset: 0; z-index: 1; pointer-events: none; background-repeat: no-repeat; }
+.stars { background-image:
+    radial-gradient(0.8px 0.8px at 11.2% 34.6%, rgba(185,215,255,0.53) 0%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 62.4% 59.7%, rgba(200,235,255,0.54) 0%, transparent 100%),
+    radial-gradient(0.9px 0.9px at 27.9% 51.0%, rgba(255,240,210,0.71) 0%, transparent 100%),
+    radial-gradient(1.7px 1.7px at 7.1% 70.3%, rgba(255,240,210,0.71) 0%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 42.6% 17.3%, rgba(255,240,210,0.54) 0%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 93.8% 29.8%, rgba(185,215,255,0.83) 0%, transparent 100%),
+    radial-gradient(1.1px 1.1px at 37.5% 54.6%, rgba(200,235,255,0.81) 0%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 85.7% 5.0%, rgba(255,240,210,0.64) 0%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 98.0% 56.5%, rgba(200,235,255,0.40) 0%, transparent 100%),
+    radial-gradient(1.7px 1.7px at 27.5% 5.8%, rgba(185,215,255,0.69) 0%, transparent 100%),
+    radial-gradient(0.8px 0.8px at 7.3% 17.4%, rgba(255,255,255,0.52) 0%, transparent 100%),
+    radial-gradient(0.9px 0.9px at 53.8% 43.5%, rgba(185,215,255,0.42) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 1.9% 2.6%, rgba(255,240,210,0.70) 0%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 50.1% 60.9%, rgba(185,215,255,0.80) 0%, transparent 100%),
+    radial-gradient(1.1px 1.1px at 46.2% 66.7%, rgba(185,215,255,0.68) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 69.8% 19.6%, rgba(200,235,255,0.67) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 21.7% 55.4%, rgba(255,255,255,0.40) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 31.4% 32.0%, rgba(200,235,255,0.59) 0%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 98.2% 52.7%, rgba(200,235,255,0.87) 0%, transparent 100%),
+    radial-gradient(1.7px 1.7px at 92.8% 39.3%, rgba(255,255,255,0.64) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 74.0% 34.7%, rgba(200,235,255,0.81) 0%, transparent 100%),
+    radial-gradient(1.0px 1.0px at 15.4% 43.9%, rgba(200,235,255,0.55) 0%, transparent 100%),
+    radial-gradient(1.1px 1.1px at 61.1% 19.2%, rgba(255,255,255,0.50) 0%, transparent 100%),
+    radial-gradient(0.9px 0.9px at 10.7% 19.0%, rgba(200,235,255,0.61) 0%, transparent 100%),
+    radial-gradient(1.0px 1.0px at 1.7% 49.5%, rgba(255,240,210,0.66) 0%, transparent 100%),
+    radial-gradient(0.9px 0.9px at 53.1% 9.7%, rgba(255,240,210,0.88) 0%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 87.5% 60.6%, rgba(255,240,210,0.64) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 65.0% 11.2%, rgba(255,240,210,0.71) 0%, transparent 100%),
+    radial-gradient(1.7px 1.7px at 85.3% 28.4%, rgba(200,235,255,0.74) 0%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 1.8% 32.9%, rgba(200,235,255,0.53) 0%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 76.2% 7.4%, rgba(255,255,255,0.74) 0%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 33.6% 7.9%, rgba(200,235,255,0.43) 0%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 49.7% 29.0%, rgba(255,255,255,0.63) 0%, transparent 100%),
+    radial-gradient(1.0px 1.0px at 85.8% 33.9%, rgba(200,235,255,0.60) 0%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 64.7% 7.4%, rgba(255,240,210,0.66) 0%, transparent 100%),
+    radial-gradient(1.0px 1.0px at 90.2% 70.9%, rgba(185,215,255,0.46) 0%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 80.1% 62.7%, rgba(255,240,210,0.67) 0%, transparent 100%),
+    radial-gradient(0.9px 0.9px at 44.8% 67.1%, rgba(185,215,255,0.46) 0%, transparent 100%),
+    radial-gradient(1.0px 1.0px at 64.0% 42.2%, rgba(255,255,255,0.40) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 43.1% 63.5%, rgba(185,215,255,0.50) 0%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 29.7% 12.5%, rgba(255,255,255,0.70) 0%, transparent 100%),
+    radial-gradient(1.0px 1.0px at 6.2% 66.9%, rgba(255,255,255,0.70) 0%, transparent 100%),
+    radial-gradient(1.1px 1.1px at 52.8% 56.2%, rgba(185,215,255,0.45) 0%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 36.7% 44.5%, rgba(200,235,255,0.88) 0%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 84.1% 57.2%, rgba(255,255,255,0.55) 0%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 34.9% 34.2%, rgba(200,235,255,0.37) 0%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 41.0% 37.3%, rgba(185,215,255,0.60) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 35.6% 33.8%, rgba(255,255,255,0.54) 0%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 67.5% 3.3%, rgba(185,215,255,0.59) 0%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 8.8% 38.8%, rgba(255,255,255,0.62) 0%, transparent 100%),
+    radial-gradient(1.0px 1.0px at 87.2% 39.1%, rgba(255,240,210,0.68) 0%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 40.4% 59.3%, rgba(185,215,255,0.52) 0%, transparent 100%),
+    radial-gradient(1.7px 1.7px at 7.4% 40.1%, rgba(185,215,255,0.54) 0%, transparent 100%),
+    radial-gradient(0.9px 0.9px at 70.8% 3.9%, rgba(255,255,255,0.62) 0%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 97.4% 43.0%, rgba(185,215,255,0.35) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 14.0% 2.2%, rgba(200,235,255,0.64) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 17.9% 18.4%, rgba(255,255,255,0.42) 0%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 36.7% 2.4%, rgba(185,215,255,0.74) 0%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 16.8% 25.8%, rgba(185,215,255,0.80) 0%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 36.5% 9.8%, rgba(200,235,255,0.68) 0%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 48.8% 65.6%, rgba(255,255,255,0.59) 0%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 99.2% 34.6%, rgba(200,235,255,0.75) 0%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 97.7% 61.9%, rgba(185,215,255,0.57) 0%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 31.7% 71.5%, rgba(185,215,255,0.44) 0%, transparent 100%); }
+.stars2 { background-image:
+    radial-gradient(2.2px 2.2px at 95.0% 60.8%, rgba(200,235,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 95.0% 60.8%, rgba(200,235,255,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 26.0% 6.2%, rgba(185,215,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 26.0% 6.2%, rgba(185,215,255,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 83.7% 58.5%, rgba(185,215,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 83.7% 58.5%, rgba(185,215,255,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 48.5% 31.9%, rgba(255,255,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 48.5% 31.9%, rgba(255,255,255,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 51.0% 38.8%, rgba(255,255,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 51.0% 38.8%, rgba(255,255,255,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 80.5% 51.3%, rgba(200,235,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 80.5% 51.3%, rgba(200,235,255,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 54.4% 33.4%, rgba(185,215,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 54.4% 33.4%, rgba(185,215,255,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 84.2% 7.4%, rgba(255,255,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 84.2% 7.4%, rgba(255,255,255,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 93.8% 33.1%, rgba(255,240,210,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 93.8% 33.1%, rgba(255,240,210,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 17.9% 49.8%, rgba(255,240,210,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 17.9% 49.8%, rgba(255,240,210,.20) 0%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 17.9% 29.6%, rgba(255,255,255,.95) 0%, transparent 100%),
+    radial-gradient(9px 9px at 17.9% 29.6%, rgba(255,255,255,.20) 0%, transparent 100%); animation: twinkle 4.2s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: .5; } to { opacity: 1; } }
+
+/* ---------- 城市剪影 / 桥 / 海面 ---------- */
+.city { position: absolute; left: 0; right: 0; bottom: 22%; height: 17%; z-index: 2; pointer-events: none; }
+.city svg { display: block; width: 100%; height: 100%; }
+.city .skyline { fill: #0b1030; }
+.city-lights { fill: #ffd89b; opacity: .45; }
+.city .bridge { fill: none; stroke: rgba(255,206,138,.32); stroke-width: 1.4; }
+.horizon-glow {
+  position: absolute; left: 0; right: 0; top: calc(var(--horizon) - 2px); height: 4px; z-index: 3;
+  background: linear-gradient(90deg, transparent, rgba(130,210,255,.30) 22%, rgba(255,220,150,.42) 52%, rgba(130,210,255,.28) 80%, transparent);
+  filter: blur(2px); pointer-events: none;
+}
+.water {
+  position: absolute; left: 0; right: 0; top: var(--horizon); bottom: 0; z-index: 2;
+  background: linear-gradient(180deg, rgba(40,32,86,.92) 0%, rgba(18,20,56,.95) 34%, rgba(6,8,28,.99) 100%);
+}
+.water::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(170,215,255,.055) 0 1px, transparent 1px 8px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 88%);
+}
+.water-glow {
+  position: absolute; left: 50%; top: var(--horizon); width: min(72%, 940px); height: 22%; z-index: 3;
+  transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,214,120,.22) 0%, rgba(90,210,220,.10) 42%, transparent 72%);
+}
+
+/* ---------- 第一幕：白色线框光螺旋树 ---------- */
+.tree-layer {
+  position: absolute; left: 50%; top: var(--tree-top);
+  width: var(--tree-w); height: var(--tree-h); z-index: 4;
+  transform: translateX(-50%); pointer-events: none;
+}
+.tree-layer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tree-spiral { fill: none; stroke: #eafffb; stroke-linecap: round; stroke-linejoin: round; }
+#spiral1 {
+  stroke-width: 1.9;
+  filter: drop-shadow(0 0 4px rgba(180,255,244,.95)) drop-shadow(0 0 13px rgba(96,205,255,.55));
+}
+#spiral2 { stroke-width: 1.15; opacity: .58; filter: drop-shadow(0 0 5px rgba(150,235,255,.7)); }
+#spiralGhost { fill: none; stroke: rgba(190,240,255,.11); stroke-width: 1; }
+.tree-ring { fill: none; stroke: rgba(214,255,250,.30); stroke-width: 1; stroke-dasharray: 3 7; }
+.tree-rib { stroke: rgba(190,240,255,.14); stroke-width: 1; }
+#lights { animation: lightTwinkle 2.9s ease-in-out infinite alternate; }
+@keyframes lightTwinkle { from { opacity: .72; } to { opacity: 1; } }
+#baseRing { fill: none; stroke: url(#goldStroke); stroke-width: 2.4; filter: drop-shadow(0 0 8px rgba(255,205,110,.85)); }
+#baseRing2 { fill: none; stroke: rgba(255,225,160,.42); stroke-width: 1; stroke-dasharray: 5 12; }
+#baseRingHalo { fill: none; stroke: rgba(255,205,110,.16); stroke-width: 12; filter: blur(7px); }
+/* 水面倒影：外层遮罩（屏幕方向渐隐）+ 内层镜像 */
+.tree-reflect {
+  position: absolute; left: 50%; top: var(--horizon);
+  width: var(--tree-w); height: var(--tree-h); z-index: 3;
+  transform: translateX(-50%);
+  opacity: .7; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,.62) 18%, rgba(0,0,0,.2) 38%, transparent 62%);
+  mask-image: linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,.62) 18%, rgba(0,0,0,.2) 38%, transparent 62%);
+}
+.tree-reflect-flip { width: 100%; height: 100%; transform: scaleY(-1); filter: blur(1.8px); }
+.tree-reflect svg { display: block; width: 100%; height: 100%; }
+
+/* ---------- Canvas 粒子 / 流星 / 光弧 / 烟花 / 倒计时 ---------- */
+#fx { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---------- 文案 ---------- */
+.headline {
+  position: absolute; top: 5.5%; left: 50%; transform: translateX(-50%); z-index: 6;
+  margin: 0; width: max-content; max-width: 92%; white-space: nowrap;
+  font-size: clamp(1.05rem, 2.7vw, 2.15rem); font-weight: 500; letter-spacing: .06em;
+  color: #f6fbff;
+  text-shadow: 0 2px 18px rgba(0,0,0,.85), 0 0 30px rgba(120,180,255,.38);
+}
+.gold-calligraphy {
+  font-family: "Noto Serif CJK SC", "STKaiti", "KaiTi", "Kaiti SC", "楷体", serif;
+  font-style: italic; font-weight: 700; font-size: 1.34em; letter-spacing: .02em;
+  padding: 0 .05em; text-shadow: none;
+  background: linear-gradient(180deg, #fff4c8 0%, #ffd76a 45%, #c8881f 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: #ffd76a;
+  filter: drop-shadow(0 0 10px rgba(255,200,90,.55));
+}
+.code-deco {
+  position: absolute; left: 3%; top: 23%; z-index: 6; margin: 0;
+  font-family: "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: clamp(9px, .9vw, 12.5px); line-height: 1.85; white-space: pre;
+  color: rgba(160,220,255,.17); pointer-events: none; user-select: none;
+  text-shadow: 0 0 12px rgba(80,180,255,.25);
+}
+.merry-wrap {
+  position: absolute; top: 82%; left: 50%; z-index: 6;
+  transform: translateX(-50%) rotate(-2.5deg);
+  width: max-content; max-width: 94%; text-align: center;
+}
+.merry {
+  margin: 0; white-space: nowrap; letter-spacing: .03em;
+  font-family: "Snell Roundhand", "Apple Chancery", "Segoe Script", "Brush Script MT", "Noto Serif CJK SC", cursive, serif;
+  font-style: italic; font-weight: 600; font-size: clamp(1.7rem, 6.4vw, 4.4rem);
+  background: linear-gradient(180deg, #fff6d2 0%, #ffd976 40%, #e0a437 72%, #fff0b8 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: #ffd976;
+  filter: drop-shadow(0 0 12px rgba(255,190,80,.5));
+}
+.merry-swash { display: block; width: 108%; height: 26px; margin: -4px 0 0 -4%; }
+.year-wrap { position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0; }
+.year, .year-reflect {
+  position: absolute; left: 50%; white-space: nowrap; font-weight: 700; letter-spacing: .06em;
+  font-family: "DejaVu Serif", "Noto Serif", Georgia, serif;
+  font-size: clamp(4.5rem, 17vw, 13rem);
+  background: linear-gradient(180deg, #fff8d6 0%, #ffd976 38%, #d99a2b 72%, #ffe9a8 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: #ffd976;
+}
+.year { top: 34%; transform: translateX(-50%); filter: drop-shadow(0 0 22px rgba(255,195,80,.6)); }
+.year-reflect {
+  top: 78.6%; font-size: clamp(3.2rem, 12.4vw, 9.5rem);
+  transform: translateX(-50%) scaleY(-.5);
+  opacity: .38; filter: blur(2.5px);
+}
+.flash {
+  position: absolute; inset: 0; z-index: 7; opacity: 0; pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(62% 62% at 50% 45%, rgba(255,246,214,.92) 0%, rgba(190,220,255,.42) 38%, transparent 72%);
+}
+
+/* ---------- 控件 / 可访问性 ---------- */
+.controls {
+  position: absolute; left: 50%; bottom: 2.4%; transform: translateX(-50%); z-index: 8;
+  display: flex; gap: 10px; padding: 6px; border-radius: 999px;
+  background: rgba(8,12,36,.5); border: 1px solid rgba(180,210,255,.18);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.controls button {
+  min-height: 44px; padding: 10px 22px; font: inherit; font-size: .9rem;
+  color: #f0f6ff; background: rgba(24,34,72,.78);
+  border: 1px solid rgba(180,210,255,.28); border-radius: 999px; cursor: pointer;
+}
+.controls button:hover:not(:disabled) { background: rgba(40,56,110,.92); }
+.controls button:focus-visible { outline: 3px solid #ffd76a; outline-offset: 2px; }
+.controls button:disabled { opacity: .55; cursor: default; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.paused .deco-anim { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .deco-anim { animation: none !important; } }
+
+/* ---------- 手机竖屏：树按宽度完整缩放，绝不裁切 ---------- */
+@media (orientation: portrait), (max-width: 700px) {
+  :root { --tree-top: 16%; --tree-h: 62%; --tree-w: 94%; }
+  .code-deco { display: none; }
+  .headline { top: 6%; font-size: clamp(1.02rem, 5vw, 1.7rem); }
+  .merry-wrap { top: 84%; }
+  .merry { font-size: clamp(1.6rem, 8.4vw, 3rem); }
+  .year { font-size: clamp(3.8rem, 21vw, 7rem); }
+  .controls { bottom: 1.8%; }
+  .controls button { padding: 9px 16px; }
+}
+</style>
+<noscript><style>.controls { display: none; } .deco-anim { animation: none !important; }</style></noscript>
 </head>
 <body>
-    <h1>hello world</h1>
-    <p class="intro">圣诞树亮起来了：光粒子从树底沿螺旋轨迹缓缓上升，最后汇聚到树尖。</p>
+<main id="stage" data-phase="static" aria-label="代码，也可以这么浪漫：圣诞树与跨年动画">
 
-    <div class="stage" id="stage">
-        <svg class="tree" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet"
-             role="img" aria-labelledby="tree-title tree-desc">
-            <title id="tree-title">圣诞树</title>
-            <desc id="tree-desc">一棵三层的绿色圣诞树，棕色树干，树尖有一颗金色五角星，枝头点缀着彩灯与挂饰。</desc>
-            <defs>
-                <!-- 逐层提亮的三种绿，让分层是设计而非描边接缝 -->
-                <linearGradient id="foliage-1" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stop-color="#2f8f52"/><stop offset="1" stop-color="#0c4527"/>
-                </linearGradient>
-                <linearGradient id="foliage-2" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stop-color="#36a05c"/><stop offset="1" stop-color="#0e4e2c"/>
-                </linearGradient>
-                <linearGradient id="foliage-3" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stop-color="#3fb168"/><stop offset="1" stop-color="#125534"/>
-                </linearGradient>
-                <radialGradient id="star-glow">
-                    <stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/>
-                    <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
-                </radialGradient>
-            </defs>
+  <!-- 背景层：极光夜空 / 星空 / 城市 / 桥 / 海面 -->
+  <div class="sky" aria-hidden="true"></div>
+  <div class="aurora deco-anim" aria-hidden="true">
+    <svg viewBox="0 0 1600 600" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="aurA" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#1de9b6" stop-opacity="0"/>
+          <stop offset=".34" stop-color="#2ff0c0" stop-opacity=".72"/>
+          <stop offset=".68" stop-color="#57d8ff" stop-opacity=".46"/>
+          <stop offset="1" stop-color="#8a5cff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="aurB" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stop-color="#7b4dff" stop-opacity="0"/>
+          <stop offset=".4" stop-color="#35e6b4" stop-opacity=".5"/>
+          <stop offset=".8" stop-color="#9ff7d0" stop-opacity=".42"/>
+          <stop offset="1" stop-color="#35e6b4" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="aurC" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4ff0c8" stop-opacity=".05"/>
+          <stop offset=".5" stop-color="#3ad9c0" stop-opacity=".5"/>
+          <stop offset="1" stop-color="#4ff0c8" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <g class="aurora-drift deco-anim">
+        <path d="M-120,235 C260,80 480,300 820,170 C1120,55 1360,250 1720,120 L1720,330 C1360,430 1120,250 820,350 C480,470 260,260 -120,410 Z" fill="url(#aurA)" opacity=".62"/>
+        <path d="M-120,120 C300,240 620,60 900,190 C1200,330 1420,120 1720,220 L1720,360 C1420,270 1200,450 900,320 C620,200 300,380 -120,260 Z" fill="url(#aurB)" opacity=".48"/>
+        <path d="M-120,330 C240,220 560,400 900,260 C1240,120 1460,330 1720,250 L1720,430 C1460,500 1240,300 900,430 C560,560 240,380 -120,490 Z" fill="url(#aurC)" opacity=".34"/>
+      </g>
+    </svg>
+  </div>
+  <div class="stars" aria-hidden="true"></div>
+  <div class="stars2 deco-anim" aria-hidden="true"></div>
 
-            <!-- 地面雪与树干 -->
-            <ellipse cx="150" cy="352" rx="112" ry="13" fill="#dff3e2" opacity=".12"/>
-            <rect x="138" y="318" width="24" height="48" rx="3" fill="#6b4326"/>
+  <div class="city" aria-hidden="true">
+    <svg viewBox="0 0 1600 200" preserveAspectRatio="none">
+      <g class="skyline">
+      <rect x="0" y="144" width="89" height="56"/>
+      <rect x="96" y="165" width="45" height="35"/>
+      <rect x="150" y="86" width="76" height="114"/>
+      <rect x="228" y="96" width="69" height="104"/>
+      <rect x="300" y="117" width="80" height="83"/>
+      <rect x="383" y="97" width="68" height="103"/>
+      <rect x="457" y="165" width="93" height="35"/>
+      <rect x="558" y="144" width="93" height="56"/>
+      <rect x="654" y="88" width="78" height="112"/>
+      <rect x="736" y="91" width="72" height="109"/>
+      <rect x="815" y="94" width="59" height="106"/>
+      <rect x="882" y="163" width="94" height="37"/>
+      <rect x="982" y="111" width="66" height="89"/>
+      <rect x="1052" y="134" width="49" height="66"/>
+      <rect x="1110" y="98" width="44" height="102"/>
+      <rect x="1159" y="132" width="55" height="68"/>
+      <rect x="1222" y="117" width="75" height="83"/>
+      <rect x="1302" y="90" width="84" height="110"/>
+      <rect x="1393" y="153" width="67" height="47"/>
+      <rect x="1466" y="156" width="38" height="44"/>
+      <rect x="1508" y="176" width="79" height="24"/>
+      <rect x="1589" y="86" width="88" height="114"/>
+      </g>
+      <g class="bridge">
+        <path d="M180,150 L1420,150"/>
+        <path d="M520,150 L520,52 M1080,150 L1080,52"/>
+        <path d="M180,150 Q520,20 520,52 M520,52 Q800,150 1080,52 M1080,52 Q1420,20 1420,150"/>
+        <path d="M600,74 L600,150 M680,96 L680,150 M760,112 L760,150 M840,118 L840,150 M920,112 L920,150 M1000,96 L1000,150"/>
+        <path d="M520,52 L1080,52" stroke-dasharray="3 9"/>
+      </g>
+      <g class="city-lights" id="cityLights">
+        <rect x="22" y="153" width="3" height="4" rx=".6"/>
+        <rect x="52" y="153" width="3" height="4" rx=".6"/>
+        <rect x="22" y="170" width="3" height="4" rx=".6"/>
+        <rect x="82" y="170" width="3" height="4" rx=".6"/>
+        <rect x="22" y="187" width="3" height="4" rx=".6"/>
+        <rect x="82" y="187" width="3" height="4" rx=".6"/>
+        <rect x="118" y="174" width="3" height="4" rx=".6"/>
+        <rect x="103" y="191" width="3" height="4" rx=".6"/>
+        <rect x="118" y="191" width="3" height="4" rx=".6"/>
+        <rect x="172" y="95" width="3" height="4" rx=".6"/>
+        <rect x="217" y="95" width="3" height="4" rx=".6"/>
+        <rect x="172" y="112" width="3" height="4" rx=".6"/>
+        <rect x="187" y="129" width="3" height="4" rx=".6"/>
+        <rect x="202" y="163" width="3" height="4" rx=".6"/>
+        <rect x="172" y="180" width="3" height="4" rx=".6"/>
+        <rect x="202" y="180" width="3" height="4" rx=".6"/>
+        <rect x="235" y="105" width="3" height="4" rx=".6"/>
+        <rect x="280" y="105" width="3" height="4" rx=".6"/>
+        <rect x="280" y="122" width="3" height="4" rx=".6"/>
+        <rect x="265" y="139" width="3" height="4" rx=".6"/>
+        <rect x="280" y="139" width="3" height="4" rx=".6"/>
+        <rect x="235" y="156" width="3" height="4" rx=".6"/>
+        <rect x="265" y="173" width="3" height="4" rx=".6"/>
+        <rect x="265" y="190" width="3" height="4" rx=".6"/>
+        <rect x="280" y="190" width="3" height="4" rx=".6"/>
+        <rect x="307" y="126" width="3" height="4" rx=".6"/>
+        <rect x="367" y="126" width="3" height="4" rx=".6"/>
+        <rect x="307" y="143" width="3" height="4" rx=".6"/>
+        <rect x="337" y="143" width="3" height="4" rx=".6"/>
+        <rect x="352" y="143" width="3" height="4" rx=".6"/>
+        <rect x="367" y="143" width="3" height="4" rx=".6"/>
+        <rect x="322" y="160" width="3" height="4" rx=".6"/>
+        <rect x="352" y="177" width="3" height="4" rx=".6"/>
+        <rect x="420" y="106" width="3" height="4" rx=".6"/>
+        <rect x="390" y="123" width="3" height="4" rx=".6"/>
+        <rect x="420" y="123" width="3" height="4" rx=".6"/>
+        <rect x="390" y="140" width="3" height="4" rx=".6"/>
+        <rect x="420" y="140" width="3" height="4" rx=".6"/>
+        <rect x="435" y="140" width="3" height="4" rx=".6"/>
+        <rect x="390" y="157" width="3" height="4" rx=".6"/>
+        <rect x="420" y="157" width="3" height="4" rx=".6"/>
+        <rect x="390" y="174" width="3" height="4" rx=".6"/>
+        <rect x="640" y="153" width="3" height="4" rx=".6"/>
+        <rect x="580" y="170" width="3" height="4" rx=".6"/>
+        <rect x="625" y="170" width="3" height="4" rx=".6"/>
+        <rect x="610" y="187" width="3" height="4" rx=".6"/>
+        <rect x="625" y="187" width="3" height="4" rx=".6"/>
+        <rect x="676" y="97" width="3" height="4" rx=".6"/>
+        <rect x="691" y="97" width="3" height="4" rx=".6"/>
+        <rect x="721" y="97" width="3" height="4" rx=".6"/>
+        <rect x="706" y="114" width="3" height="4" rx=".6"/>
+        <rect x="661" y="131" width="3" height="4" rx=".6"/>
+        <rect x="721" y="131" width="3" height="4" rx=".6"/>
+        <rect x="676" y="148" width="3" height="4" rx=".6"/>
+        <rect x="661" y="165" width="3" height="4" rx=".6"/>
+        <rect x="676" y="165" width="3" height="4" rx=".6"/>
+        <rect x="691" y="165" width="3" height="4" rx=".6"/>
+        <rect x="721" y="165" width="3" height="4" rx=".6"/>
+        <rect x="743" y="100" width="3" height="4" rx=".6"/>
+        <rect x="758" y="100" width="3" height="4" rx=".6"/>
+        <rect x="758" y="117" width="3" height="4" rx=".6"/>
+        <rect x="788" y="117" width="3" height="4" rx=".6"/>
+        <rect x="788" y="134" width="3" height="4" rx=".6"/>
+        <rect x="788" y="168" width="3" height="4" rx=".6"/>
+        <rect x="822" y="120" width="3" height="4" rx=".6"/>
+        <rect x="822" y="137" width="3" height="4" rx=".6"/>
+        <rect x="837" y="137" width="3" height="4" rx=".6"/>
+        <rect x="867" y="137" width="3" height="4" rx=".6"/>
+        <rect x="852" y="154" width="3" height="4" rx=".6"/>
+        <rect x="822" y="171" width="3" height="4" rx=".6"/>
+        <rect x="837" y="171" width="3" height="4" rx=".6"/>
+        <rect x="949" y="189" width="3" height="4" rx=".6"/>
+        <rect x="1019" y="120" width="3" height="4" rx=".6"/>
+        <rect x="1034" y="120" width="3" height="4" rx=".6"/>
+        <rect x="1019" y="154" width="3" height="4" rx=".6"/>
+        <rect x="1004" y="171" width="3" height="4" rx=".6"/>
+        <rect x="1034" y="171" width="3" height="4" rx=".6"/>
+        <rect x="1004" y="188" width="3" height="4" rx=".6"/>
+        <rect x="1034" y="188" width="3" height="4" rx=".6"/>
+        <rect x="1074" y="143" width="3" height="4" rx=".6"/>
+        <rect x="1089" y="160" width="3" height="4" rx=".6"/>
+        <rect x="1074" y="177" width="3" height="4" rx=".6"/>
+        <rect x="1147" y="107" width="3" height="4" rx=".6"/>
+        <rect x="1117" y="124" width="3" height="4" rx=".6"/>
+        <rect x="1132" y="141" width="3" height="4" rx=".6"/>
+        <rect x="1147" y="141" width="3" height="4" rx=".6"/>
+        <rect x="1132" y="158" width="3" height="4" rx=".6"/>
+        <rect x="1147" y="192" width="3" height="4" rx=".6"/>
+        <rect x="1181" y="141" width="3" height="4" rx=".6"/>
+        <rect x="1166" y="158" width="3" height="4" rx=".6"/>
+        <rect x="1181" y="158" width="3" height="4" rx=".6"/>
+        <rect x="1196" y="175" width="3" height="4" rx=".6"/>
+        <rect x="1229" y="126" width="3" height="4" rx=".6"/>
+        <rect x="1244" y="126" width="3" height="4" rx=".6"/>
+        <rect x="1274" y="126" width="3" height="4" rx=".6"/>
+        <rect x="1259" y="143" width="3" height="4" rx=".6"/>
+        <rect x="1259" y="160" width="3" height="4" rx=".6"/>
+        <rect x="1274" y="160" width="3" height="4" rx=".6"/>
+        <rect x="1229" y="177" width="3" height="4" rx=".6"/>
+        <rect x="1274" y="177" width="3" height="4" rx=".6"/>
+        <rect x="1324" y="99" width="3" height="4" rx=".6"/>
+        <rect x="1309" y="116" width="3" height="4" rx=".6"/>
+        <rect x="1339" y="116" width="3" height="4" rx=".6"/>
+        <rect x="1369" y="133" width="3" height="4" rx=".6"/>
+        <rect x="1324" y="150" width="3" height="4" rx=".6"/>
+        <rect x="1339" y="150" width="3" height="4" rx=".6"/>
+        <rect x="1309" y="167" width="3" height="4" rx=".6"/>
+        <rect x="1339" y="167" width="3" height="4" rx=".6"/>
+        <rect x="1354" y="167" width="3" height="4" rx=".6"/>
+        <rect x="1324" y="184" width="3" height="4" rx=".6"/>
+        <rect x="1369" y="184" width="3" height="4" rx=".6"/>
+        <rect x="1400" y="162" width="3" height="4" rx=".6"/>
+        <rect x="1415" y="162" width="3" height="4" rx=".6"/>
+        <rect x="1445" y="162" width="3" height="4" rx=".6"/>
+        <rect x="1400" y="179" width="3" height="4" rx=".6"/>
+        <rect x="1473" y="165" width="3" height="4" rx=".6"/>
+        <rect x="1575" y="185" width="3" height="4" rx=".6"/>
+        <rect x="1596" y="95" width="3" height="4" rx=".6"/>
+        <rect x="1671" y="95" width="3" height="4" rx=".6"/>
+        <rect x="1656" y="112" width="3" height="4" rx=".6"/>
+        <rect x="1641" y="129" width="3" height="4" rx=".6"/>
+        <rect x="1671" y="129" width="3" height="4" rx=".6"/>
+        <rect x="1611" y="146" width="3" height="4" rx=".6"/>
+        <rect x="1641" y="146" width="3" height="4" rx=".6"/>
+        <rect x="1656" y="146" width="3" height="4" rx=".6"/>
+        <rect x="1671" y="146" width="3" height="4" rx=".6"/>
+        <rect x="1671" y="180" width="3" height="4" rx=".6"/>
+      </g>
+    </svg>
+  </div>
+  <div class="horizon-glow" aria-hidden="true"></div>
+  <div class="water" aria-hidden="true"></div>
+  <div class="water-glow" aria-hidden="true"></div>
 
-            <!-- 三层树冠：自下而上，逐层收窄 -->
-            <polygon points="150,140 250,310 50,310" fill="url(#foliage-1)"/>
-            <polygon points="150,95 222,235 78,235" fill="url(#foliage-2)"/>
-            <polygon points="150,48 196,160 104,160" fill="url(#foliage-3)"/>
+  <!-- 水面中的树倒影（引用同一份矢量树） -->
+  <div class="tree-reflect" id="treeReflect" aria-hidden="true">
+    <div class="tree-reflect-flip"><svg viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet"><use href="#treeArt"/></svg></div>
+  </div>
 
-            <!-- 静态挂饰（即使无动画/无 canvas 也完整可见） -->
-            <g fill="#ffd76a">
-                <circle cx="118" cy="278" r="4"/><circle cx="186" cy="262" r="4"/>
-                <circle cx="140" cy="230" r="4"/><circle cx="172" cy="198" r="4"/>
-                <circle cx="126" cy="160" r="3.5"/><circle cx="162" cy="132" r="3.5"/>
-            </g>
-            <g fill="#e8615d">
-                <circle cx="160" cy="288" r="4"/><circle cx="108" cy="216" r="4"/>
-                <circle cx="188" cy="176" r="3.5"/>
-            </g>
-            <g fill="#f4fbff">
-                <circle cx="96" cy="292" r="4"/><circle cx="204" cy="292" r="4"/>
-                <circle cx="150" cy="186" r="4"/><circle cx="150" cy="98" r="3.5"/>
-            </g>
+  <!-- 第一幕主体：白色发光线框螺旋树（无 JS / 无 Canvas 也完整可见） -->
+  <div class="tree-layer" id="treeLayer">
+    <svg id="treeSvg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet"
+         role="img" aria-labelledby="treeTitle treeDesc">
+      <title id="treeTitle">白色发光线框螺旋圣诞树</title>
+      <desc id="treeDesc">一圈圈白色发光线框螺旋由下往上收拢成圣诞树，树顶一颗金色星星，树身点缀彩色小灯，底部是一圈金色椭圆光轨，海面上有它的倒影。</desc>
+      <defs>
+        <linearGradient id="goldStroke" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#ffd76a"/><stop offset="1" stop-color="#ffe9a8"/>
+        </linearGradient>
+        <radialGradient id="starGlow">
+          <stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/>
+          <stop offset=".35" stop-color="#ffd76a" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#ffd76a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <g id="treeArt">
+        <g id="ribs">
+        <line class="tree-rib" data-u="0.02" x1="368.8" y1="450.5" x2="200" y2="54"/>
+        <line class="tree-rib" data-u="0.02" x1="200.0" y1="487.2" x2="200" y2="54"/>
+        <line class="tree-rib" data-u="0.02" x1="31.2" y1="450.5" x2="200" y2="54"/>
+        <line class="tree-rib" data-u="0.02" x1="95.7" y1="390.9" x2="200" y2="54"/>
+        <line class="tree-rib" data-u="0.02" x1="304.3" y1="390.9" x2="200" y2="54"/>
+        </g>
+        <g id="rings">
+        <ellipse class="tree-ring" data-u="0.06" cx="200" cy="411.2" rx="166.9" ry="50.1"/>
+        <ellipse class="tree-ring" data-u="0.18" cx="200" cy="365.6" rx="145.8" ry="43.7"/>
+        <ellipse class="tree-ring" data-u="0.30" cx="200" cy="320.0" rx="124.7" ry="37.4"/>
+        <ellipse class="tree-ring" data-u="0.42" cx="200" cy="274.4" rx="103.6" ry="31.1"/>
+        <ellipse class="tree-ring" data-u="0.54" cx="200" cy="228.8" rx="82.5" ry="24.7"/>
+        <ellipse class="tree-ring" data-u="0.66" cx="200" cy="183.2" rx="61.3" ry="18.4"/>
+        <ellipse class="tree-ring" data-u="0.78" cx="200" cy="137.6" rx="40.2" ry="12.1"/>
+        <ellipse class="tree-ring" data-u="0.90" cx="200" cy="92.0" rx="19.1" ry="5.7"/>
+        </g>
+        <path id="spiralGhost" d="M377.5,434.0 L377.0,436.7 L375.8,439.3 L374.0,441.9 L371.6,444.5 L368.6,447.0 L365.0,449.5 L360.8,451.9 L356.1,454.2 L350.8,456.4 L345.0,458.5 L338.7,460.5 L331.9,462.4 L324.7,464.1 L317.0,465.7 L309.0,467.2 L300.6,468.5 L291.8,469.7 L282.8,470.7 L273.5,471.5 L263.9,472.2 L254.2,472.7 L244.2,473.0 L234.2,473.1 L224.0,473.1 L213.8,472.8 L203.6,472.4 L193.4,471.8 L183.3,471.0 L173.2,470.1 L163.2,468.9 L153.4,467.6 L143.8,466.1 L134.5,464.5 L125.4,462.7 L116.5,460.7 L108.0,458.6 L99.9,456.3 L92.1,453.9 L84.7,451.3 L77.8,448.6 L71.3,445.9 L65.3,443.0 L59.7,440.0 L54.7,436.9 L50.3,433.7 L46.3,430.5 L42.9,427.1 L40.1,423.8 L37.9,420.4 L36.3,417.0 L35.2,413.5 L34.7,410.1 L34.8,406.6 L35.5,403.2 L36.8,399.7 L38.6,396.3 L41.1,393.0 L44.0,389.7 L47.6,386.5 L51.6,383.3 L56.2,380.2 L61.3,377.2 L66.8,374.3 L72.8,371.5 L79.2,368.9 L86.1,366.3 L93.3,363.9 L100.9,361.6 L108.8,359.5 L117.1,357.5 L125.6,355.6 L134.3,353.9 L143.2,352.4 L152.3,351.0 L161.6,349.8 L171.0,348.8 L180.4,347.9 L189.9,347.2 L199.4,346.7 L208.9,346.3 L218.3,346.1 L227.6,346.1 L236.8,346.3 L245.8,346.6 L254.7,347.0 L263.3,347.7 L271.7,348.4 L279.8,349.3 L287.6,350.4 L295.0,351.6 L302.1,352.9 L308.8,354.3 L315.1,355.9 L321.0,357.5 L326.5,359.3 L331.4,361.1 L335.9,363.1 L339.9,365.1 L343.4,367.1 L346.3,369.2 L348.8,371.4 L350.7,373.6 L352.0,375.8 L352.8,378.1 L353.1,380.3 L352.8,382.5 L352.0,384.7 L350.7,386.9 L348.8,389.1 L346.4,391.2 L343.4,393.3 L340.0,395.3 L336.1,397.2 L331.7,399.1 L326.9,400.9 L321.6,402.6 L315.9,404.2 L309.9,405.6 L303.4,407.0 L296.6,408.2 L289.5,409.3 L282.1,410.3 L274.4,411.1 L266.5,411.8 L258.3,412.4 L250.0,412.8 L241.5,413.0 L232.9,413.1 L224.3,413.1 L215.5,412.9 L206.8,412.5 L198.0,412.0 L189.3,411.3 L180.6,410.5 L172.0,409.5 L163.6,408.3 L155.3,407.0 L147.2,405.6 L139.3,404.0 L131.7,402.3 L124.3,400.4 L117.2,398.5 L110.4,396.4 L104.0,394.2 L97.9,391.8 L92.3,389.4 L87.0,386.9 L82.1,384.3 L77.7,381.6 L73.7,378.8 L70.2,376.0 L67.1,373.1 L64.6,370.2 L62.5,367.3 L60.9,364.3 L59.8,361.3 L59.2,358.2 L59.1,355.2 L59.6,352.2 L60.5,349.2 L61.9,346.2 L63.8,343.3 L66.2,340.4 L69.0,337.5 L72.3,334.7 L76.0,332.0 L80.2,329.4 L84.8,326.8 L89.7,324.3 L95.1,322.0 L100.8,319.7 L106.8,317.5 L113.2,315.4 L119.8,313.5 L126.7,311.7 L133.8,310.0 L141.2,308.4 L148.7,307.0 L156.4,305.7 L164.2,304.6 L172.1,303.6 L180.1,302.7 L188.1,302.0 L196.1,301.4 L204.2,301.0 L212.2,300.7 L220.1,300.6 L227.9,300.6 L235.6,300.7 L243.1,301.0 L250.5,301.4 L257.6,301.9 L264.6,302.6 L271.2,303.3 L277.6,304.2 L283.7,305.2 L289.5,306.3 L294.9,307.5 L300.0,308.8 L304.7,310.2 L309.0,311.6 L313.0,313.2 L316.5,314.8 L319.5,316.4 L322.2,318.1 L324.4,319.8 L326.1,321.6 L327.4,323.3 L328.3,325.1 L328.6,326.9 L328.6,328.7 L328.0,330.5 L327.0,332.3 L325.6,334.1 L323.7,335.8 L321.4,337.4 L318.7,339.1 L315.5,340.6 L312.0,342.1 L308.1,343.6 L303.8,344.9 L299.1,346.2 L294.1,347.4 L288.8,348.5 L283.2,349.5 L277.4,350.3 L271.2,351.1 L264.9,351.8 L258.3,352.3 L251.6,352.7 L244.7,353.0 L237.6,353.2 L230.5,353.2 L223.3,353.2 L216.0,352.9 L208.7,352.6 L201.4,352.1 L194.1,351.5 L186.8,350.8 L179.7,349.9 L172.6,348.9 L165.7,347.8 L158.9,346.5 L152.2,345.2 L145.8,343.7 L139.6,342.1 L133.6,340.4 L127.9,338.6 L122.5,336.7 L117.3,334.7 L112.5,332.7 L108.0,330.5 L103.9,328.3 L100.1,326.0 L96.6,323.6 L93.6,321.2 L90.9,318.8 L88.7,316.3 L86.8,313.8 L85.4,311.2 L84.4,308.6 L83.7,306.0 L83.5,303.5 L83.8,300.9 L84.4,298.3 L85.4,295.8 L86.9,293.2 L88.7,290.7 L90.9,288.3 L93.5,285.9 L96.5,283.5 L99.8,281.2 L103.5,279.0 L107.5,276.9 L111.8,274.8 L116.4,272.8 L121.3,270.9 L126.4,269.1 L131.8,267.4 L137.4,265.7 L143.2,264.2 L149.2,262.8 L155.3,261.5 L161.6,260.4 L167.9,259.3 L174.4,258.4 L180.9,257.5 L187.5,256.8 L194.1,256.2 L200.7,255.7 L207.2,255.4 L213.7,255.1 L220.2,255.0 L226.5,255.0 L232.7,255.1 L238.7,255.3 L244.6,255.6 L250.3,256.0 L255.9,256.5 L261.1,257.1 L266.2,257.8 L271.0,258.6 L275.5,259.5 L279.7,260.4 L283.7,261.4 L287.3,262.5 L290.6,263.6 L293.5,264.8 L296.1,266.0 L298.4,267.3 L300.3,268.6 L301.8,269.9 L303.0,271.2 L303.7,272.6 L304.2,274.0 L304.2,275.3 L303.9,276.7 L303.2,278.0 L302.1,279.4 L300.7,280.7 L299.0,281.9 L296.9,283.2 L294.4,284.3 L291.6,285.5 L288.6,286.6 L285.2,287.6 L281.5,288.5 L277.6,289.4 L273.4,290.2 L268.9,290.9 L264.3,291.6 L259.4,292.1 L254.3,292.6 L249.1,292.9 L243.7,293.2 L238.2,293.4 L232.6,293.4 L226.9,293.4 L221.1,293.3 L215.3,293.0 L209.4,292.7 L203.5,292.2 L197.7,291.7 L191.9,291.0 L186.1,290.2 L180.4,289.4 L174.9,288.4 L169.4,287.3 L164.1,286.2 L158.9,284.9 L153.9,283.6 L149.1,282.1 L144.5,280.6 L140.1,279.0 L135.9,277.4 L132.0,275.6 L128.3,273.8 L125.0,272.0 L121.9,270.1 L119.1,268.1 L116.6,266.1 L114.4,264.1 L112.5,262.0 L110.9,259.9 L109.7,257.8 L108.8,255.6 L108.2,253.5 L108.0,251.3 L108.1,249.2 L108.5,247.0 L109.2,244.9 L110.3,242.8 L111.6,240.7 L113.3,238.7 L115.3,236.7 L117.5,234.7 L120.1,232.8 L122.9,230.9 L126.0,229.1 L129.3,227.3 L132.8,225.7 L136.6,224.0 L140.6,222.5 L144.8,221.0 L149.1,219.6 L153.6,218.3 L158.3,217.1 L163.0,215.9 L167.9,214.9 L172.9,213.9 L177.9,213.0 L183.0,212.3 L188.1,211.6 L193.3,211.0 L198.4,210.5 L203.5,210.1 L208.6,209.7 L213.6,209.5 L218.5,209.4 L223.4,209.3 L228.1,209.3 L232.7,209.4 L237.2,209.6 L241.5,209.9 L245.6,210.2 L249.6,210.6 L253.3,211.1 L256.9,211.6 L260.2,212.2 L263.3,212.9 L266.1,213.6 L268.7,214.3 L271.1,215.1 L273.1,215.9 L274.9,216.8 L276.5,217.7 L277.7,218.6 L278.7,219.5 L279.3,220.4 L279.7,221.3 L279.8,222.3 L279.6,223.2 L279.2,224.1 L278.4,225.0 L277.4,225.9 L276.1,226.8 L274.6,227.6 L272.7,228.4 L270.7,229.1 L268.4,229.8 L265.9,230.5 L263.1,231.1 L260.2,231.7 L257.0,232.2 L253.7,232.6 L250.2,233.0 L246.5,233.3 L242.7,233.5 L238.8,233.7 L234.7,233.8 L230.6,233.8 L226.3,233.8 L222.0,233.6 L217.7,233.4 L213.3,233.1 L208.9,232.8 L204.5,232.3 L200.1,231.8 L195.7,231.2 L191.4,230.5 L187.1,229.7 L182.9,228.9 L178.8,228.0 L174.8,227.0 L170.9,226.0 L167.1,224.8 L163.5,223.7 L160.0,222.4 L156.7,221.1 L153.6,219.8 L150.7,218.3 L147.9,216.9 L145.4,215.4 L143.0,213.9 L140.9,212.3 L139.0,210.7 L137.4,209.0 L135.9,207.4 L134.8,205.7 L133.8,204.0 L133.1,202.3 L132.6,200.6 L132.4,198.9 L132.4,197.1 L132.7,195.4 L133.2,193.7 L133.9,192.1 L134.9,190.4 L136.1,188.8 L137.5,187.1 L139.1,185.6 L140.9,184.0 L143.0,182.5 L145.2,181.1 L147.6,179.6 L150.1,178.3 L152.9,176.9 L155.7,175.7 L158.7,174.5 L161.9,173.3 L165.1,172.2 L168.5,171.2 L171.9,170.2 L175.4,169.3 L179.0,168.4 L182.6,167.7 L186.3,167.0 L190.0,166.3 L193.6,165.7 L197.3,165.2 L201.0,164.8 L204.6,164.4 L208.2,164.1 L211.7,163.8 L215.2,163.6 L218.6,163.5 L221.9,163.4 L225.1,163.4 L228.1,163.4 L231.1,163.5 L233.9,163.7 L236.6,163.9 L239.1,164.1 L241.5,164.4 L243.7,164.7 L245.7,165.0 L247.5,165.4 L249.2,165.8 L250.6,166.2 L251.9,166.7 L253.0,167.1 L253.9,167.6 L254.6,168.1 L255.0,168.6 L255.3,169.1 L255.4,169.6 L255.3,170.1 L255.0,170.6 L254.5,171.0 L253.8,171.5 L252.9,171.9 L251.8,172.3 L250.6,172.7 L249.2,173.1 L247.6,173.4 L245.9,173.7 L244.0,174.0 L242.0,174.2 L239.8,174.4 L237.5,174.6 L235.1,174.7 L232.7,174.7 L230.1,174.7 L227.4,174.7 L224.6,174.6 L221.8,174.4 L219.0,174.2 L216.1,174.0 L213.1,173.7 L210.2,173.3 L207.2,172.9 L204.2,172.4 L201.3,171.9 L198.4,171.3 L195.5,170.7 L192.6,170.0 L189.8,169.3 L187.1,168.5 L184.4,167.7 L181.8,166.8 L179.3,165.9 L177.0,165.0 L174.7,164.0 L172.5,163.0 L170.4,161.9 L168.5,160.8 L166.7,159.7 L165.1,158.5 L163.5,157.3 L162.2,156.1 L161.0,154.9 L159.9,153.7 L159.0,152.4 L158.2,151.1 L157.6,149.9 L157.2,148.6 L156.9,147.3 L156.8,146.0 L156.8,144.7 L157.0,143.5 L157.3,142.2 L157.8,140.9 L158.5,139.7 L159.2,138.5 L160.2,137.3 L161.2,136.1 L162.4,134.9 L163.7,133.8 L165.1,132.7 L166.6,131.6 L168.2,130.6 L170.0,129.6 L171.8,128.6 L173.7,127.7 L175.6,126.8 L177.7,125.9 L179.7,125.1 L181.9,124.3 L184.1,123.6 L186.3,122.9 L188.5,122.2 L190.7,121.6 L193.0,121.0 L195.2,120.5 L197.5,120.0 L199.7,119.5 L201.9,119.1 L204.0,118.7 L206.1,118.4 L208.2,118.1 L210.2,117.8 L212.2,117.6 L214.0,117.4 L215.8,117.2 L217.6,117.1 L219.2,116.9 L220.8,116.9 L222.2,116.8 L223.5,116.8 L224.8,116.7 L225.9,116.7 L227.0,116.7 L227.9,116.8 L228.7,116.8 L229.4,116.9 L229.9,116.9 L230.4,117.0 L230.7,117.1 L231.0,117.1 L231.1,117.2 L231.1,117.2 L230.9,117.3 L230.7,117.4 L230.4,117.4 L229.9,117.4 L229.4,117.4 L228.7,117.4 L228.0,117.4 L227.2,117.4 L226.2,117.4 L225.2,117.3 L224.2,117.2 L223.0,117.1 L221.8,116.9 L220.5,116.8 L219.2,116.6 L217.8,116.3 L216.4,116.1 L215.0,115.8 L213.5,115.5 L212.0,115.2 L210.5,114.8 L208.9,114.4 L207.4,114.0 L205.8,113.6 L204.3,113.1 L202.8,112.6 L201.3,112.0 L199.8,111.5 L198.3,110.9 L196.9,110.3 L195.5,109.6 L194.2,109.0 L192.9,108.3 L191.7,107.6 L190.5,106.9 L189.3,106.1 L188.3,105.4 L187.3,104.6 L186.4,103.8 L185.5,103.0 L184.7,102.2 L184.0,101.3 L183.3,100.5 L182.8,99.7 L182.3,98.8 L181.9,97.9 L181.6,97.1 L181.3,96.2 L181.1,95.4 L181.0,94.5 L181.0,93.7 L181.0,92.8 L181.2,92.0 L181.3,91.1 L181.6,90.3 L181.9,89.5 L182.3,88.7 L182.7,87.9 L183.2,87.1 L183.8,86.3 L184.3,85.5 L185.0,84.8 L185.7,84.1 L186.4,83.3 L187.1,82.6 L187.9,82.0 L188.7,81.3 L189.5,80.7 L190.3,80.0 L191.2,79.4 L192.1,78.8 L192.9,78.2 L193.8,77.7 L194.7,77.1 L195.5,76.6 L196.4,76.1 L197.2,75.6 L198.0,75.2 L198.8,74.7 L199.6,74.2 L200.3,73.8 L201.0,73.4 L201.7,73.0 L202.4,72.6 L203.0,72.2 L203.6,71.8 L204.1,71.5 L204.6,71.1 L205.1,70.8 L205.5,70.4 L205.9,70.1 L206.2,69.7 L206.5,69.4 L206.7,69.1 L206.9,68.7 L207.1,68.4 L207.2,68.1 L207.3,67.7 L207.3,67.4 L207.3,67.1 L207.3,66.7 L207.2,66.4 L207.1,66.0 L207.0,65.6 L206.8,65.3 L206.6,64.9 L206.4,64.5 L206.1,64.1 L205.9,63.7 L205.6,63.3 L205.3,62.9 L205.0,62.5 L204.7,62.0 L204.3,61.6 L204.0,61.1 L203.7,60.7 L203.3,60.2 L203.0,59.7 L202.7,59.2 L202.4,58.7 L202.1,58.2 L201.8,57.7 L201.5,57.2 L201.3,56.6 L201.0,56.1 L200.8,55.5 L200.6,55.0 L200.5,54.4"/>
+        <path id="spiral2" class="tree-spiral" d="M22.5,434.0 L23.0,430.3 L24.2,426.7 L26.0,423.1 L28.4,419.5 L31.4,416.0 L35.0,412.5 L39.2,409.1 L43.9,405.8 L49.2,402.6 L55.0,399.5 L61.3,396.5 L68.1,393.6 L75.3,390.9 L83.0,388.3 L91.0,385.8 L99.4,383.5 L108.2,381.3 L117.2,379.3 L126.5,377.5 L136.1,375.8 L145.8,374.3 L155.8,373.0 L165.8,371.9 L176.0,370.9 L186.2,370.1 L196.4,369.6 L206.6,369.1 L216.7,368.9 L226.8,368.9 L236.8,369.0 L246.6,369.3 L256.2,369.8 L265.5,370.5 L274.6,371.3 L283.5,372.3 L292.0,373.4 L300.1,374.7 L307.9,376.1 L315.3,377.6 L322.2,379.3 L328.7,381.1 L334.7,383.0 L340.3,385.0 L345.3,387.1 L349.7,389.2 L353.7,391.5 L357.1,393.8 L359.9,396.1 L362.1,398.5 L363.7,401.0 L364.8,403.4 L365.3,405.9 L365.2,408.3 L364.5,410.8 L363.2,413.2 L361.4,415.6 L358.9,417.9 L356.0,420.2 L352.4,422.5 L348.4,424.6 L343.8,426.7 L338.7,428.7 L333.2,430.6 L327.2,432.4 L320.8,434.0 L313.9,435.6 L306.7,437.0 L299.1,438.3 L291.2,439.4 L282.9,440.4 L274.4,441.3 L265.7,442.0 L256.8,442.5 L247.7,442.9 L238.4,443.1 L229.0,443.1 L219.6,443.0 L210.1,442.7 L200.6,442.2 L191.1,441.6 L181.7,440.7 L172.4,439.8 L163.2,438.6 L154.2,437.3 L145.3,435.8 L136.7,434.2 L128.3,432.5 L120.2,430.5 L112.4,428.5 L105.0,426.3 L97.9,424.0 L91.2,421.5 L84.9,419.0 L79.0,416.3 L73.5,413.6 L68.6,410.7 L64.1,407.8 L60.1,404.8 L56.6,401.7 L53.7,398.6 L51.2,395.5 L49.3,392.3 L48.0,389.0 L47.2,385.8 L46.9,382.6 L47.2,379.3 L48.0,376.1 L49.3,372.9 L51.2,369.7 L53.6,366.6 L56.6,363.6 L60.0,360.5 L63.9,357.6 L68.3,354.7 L73.1,352.0 L78.4,349.3 L84.1,346.7 L90.1,344.2 L96.6,341.9 L103.4,339.6 L110.5,337.5 L117.9,335.5 L125.6,333.7 L133.5,332.0 L141.7,330.4 L150.0,329.0 L158.5,327.8 L167.1,326.7 L175.7,325.7 L184.5,325.0 L193.2,324.3 L202.0,323.8 L210.7,323.5 L219.4,323.4 L228.0,323.4 L236.4,323.5 L244.7,323.8 L252.8,324.2 L260.7,324.8 L268.3,325.5 L275.7,326.4 L282.8,327.3 L289.6,328.4 L296.0,329.7 L302.1,331.0 L307.7,332.4 L313.0,333.9 L317.9,335.5 L322.3,337.2 L326.3,339.0 L329.8,340.8 L332.9,342.7 L335.4,344.6 L337.5,346.5 L339.1,348.5 L340.2,350.5 L340.8,352.6 L340.9,354.6 L340.4,356.6 L339.5,358.6 L338.1,360.6 L336.2,362.5 L333.8,364.4 L331.0,366.2 L327.7,368.0 L324.0,369.8 L319.8,371.4 L315.2,373.0 L310.3,374.4 L304.9,375.8 L299.2,377.1 L293.2,378.3 L286.8,379.3 L280.2,380.3 L273.3,381.1 L266.2,381.8 L258.8,382.3 L251.3,382.7 L243.6,383.0 L235.8,383.2 L227.9,383.2 L219.9,383.0 L211.9,382.7 L203.9,382.3 L195.8,381.7 L187.8,381.0 L179.9,380.2 L172.1,379.2 L164.4,378.0 L156.9,376.8 L149.5,375.4 L142.4,373.8 L135.4,372.2 L128.8,370.4 L122.4,368.5 L116.3,366.5 L110.5,364.4 L105.1,362.2 L100.0,359.9 L95.3,357.5 L91.0,355.1 L87.0,352.6 L83.5,350.0 L80.5,347.3 L77.8,344.6 L75.6,341.9 L73.9,339.2 L72.6,336.4 L71.7,333.6 L71.4,330.8 L71.4,328.0 L72.0,325.2 L73.0,322.4 L74.4,319.7 L76.3,316.9 L78.6,314.3 L81.3,311.6 L84.5,309.1 L88.0,306.6 L91.9,304.1 L96.2,301.8 L100.9,299.5 L105.9,297.3 L111.2,295.2 L116.8,293.2 L122.6,291.4 L128.8,289.6 L135.1,287.9 L141.7,286.4 L148.4,285.0 L155.3,283.7 L162.4,282.5 L169.5,281.5 L176.7,280.5 L184.0,279.8 L191.3,279.1 L198.6,278.6 L205.9,278.2 L213.2,277.9 L220.3,277.8 L227.4,277.8 L234.3,277.9 L241.1,278.2 L247.8,278.5 L254.2,279.0 L260.4,279.6 L266.4,280.3 L272.1,281.1 L277.5,282.0 L282.7,282.9 L287.5,284.0 L292.0,285.2 L296.1,286.4 L299.9,287.7 L303.4,289.0 L306.4,290.4 L309.1,291.9 L311.3,293.4 L313.2,294.9 L314.6,296.5 L315.6,298.0 L316.3,299.6 L316.5,301.2 L316.2,302.8 L315.6,304.3 L314.6,305.9 L313.1,307.4 L311.3,308.9 L309.1,310.4 L306.5,311.8 L303.5,313.1 L300.2,314.4 L296.5,315.6 L292.5,316.8 L288.2,317.9 L283.6,318.8 L278.7,319.7 L273.6,320.6 L268.2,321.3 L262.6,321.9 L256.8,322.4 L250.8,322.8 L244.7,323.1 L238.4,323.3 L232.1,323.3 L225.6,323.3 L219.1,323.1 L212.5,322.8 L205.9,322.4 L199.3,321.9 L192.8,321.2 L186.3,320.5 L179.8,319.6 L173.5,318.6 L167.3,317.5 L161.3,316.3 L155.4,315.0 L149.7,313.6 L144.1,312.1 L138.9,310.5 L133.8,308.8 L129.0,307.0 L124.5,305.1 L120.3,303.2 L116.3,301.2 L112.7,299.1 L109.4,297.0 L106.5,294.8 L103.9,292.6 L101.6,290.3 L99.7,288.0 L98.2,285.7 L97.0,283.4 L96.3,281.0 L95.8,278.6 L95.8,276.3 L96.1,273.9 L96.8,271.5 L97.9,269.2 L99.3,266.9 L101.0,264.7 L103.1,262.4 L105.6,260.2 L108.4,258.1 L111.4,256.0 L114.8,254.0 L118.5,252.1 L122.4,250.2 L126.6,248.4 L131.1,246.6 L135.7,245.0 L140.6,243.5 L145.7,242.0 L150.9,240.6 L156.3,239.4 L161.8,238.2 L167.4,237.1 L173.1,236.2 L178.9,235.3 L184.7,234.5 L190.6,233.9 L196.5,233.3 L202.3,232.9 L208.1,232.6 L213.9,232.3 L219.6,232.2 L225.1,232.2 L230.6,232.2 L235.9,232.4 L241.1,232.6 L246.1,233.0 L250.9,233.4 L255.5,233.9 L259.9,234.5 L264.1,235.2 L268.0,235.9 L271.7,236.7 L275.0,237.5 L278.1,238.4 L280.9,239.4 L283.4,240.4 L285.6,241.5 L287.5,242.5 L289.1,243.6 L290.3,244.7 L291.2,245.9 L291.8,247.0 L292.0,248.2 L291.9,249.3 L291.5,250.5 L290.8,251.6 L289.7,252.7 L288.4,253.8 L286.7,254.8 L284.7,255.8 L282.5,256.8 L279.9,257.7 L277.1,258.6 L274.0,259.4 L270.7,260.2 L267.2,260.8 L263.4,261.5 L259.4,262.0 L255.2,262.5 L250.9,262.9 L246.4,263.2 L241.7,263.4 L237.0,263.5 L232.1,263.6 L227.1,263.6 L222.1,263.4 L217.0,263.2 L211.9,262.9 L206.7,262.5 L201.6,262.0 L196.5,261.4 L191.4,260.7 L186.4,260.0 L181.5,259.1 L176.6,258.2 L171.9,257.1 L167.3,256.0 L162.8,254.8 L158.5,253.6 L154.4,252.2 L150.4,250.8 L146.7,249.4 L143.1,247.8 L139.8,246.2 L136.7,244.6 L133.9,242.9 L131.3,241.1 L128.9,239.3 L126.9,237.5 L125.1,235.7 L123.5,233.8 L122.3,231.9 L121.3,230.0 L120.7,228.0 L120.3,226.1 L120.2,224.2 L120.4,222.2 L120.8,220.3 L121.6,218.4 L122.6,216.5 L123.9,214.7 L125.4,212.9 L127.3,211.1 L129.3,209.3 L131.6,207.6 L134.1,205.9 L136.9,204.3 L139.8,202.8 L143.0,201.2 L146.3,199.8 L149.8,198.4 L153.5,197.1 L157.3,195.9 L161.2,194.7 L165.3,193.6 L169.4,192.6 L173.7,191.6 L178.0,190.8 L182.3,190.0 L186.7,189.3 L191.1,188.6 L195.5,188.1 L199.9,187.6 L204.3,187.2 L208.6,186.9 L212.9,186.7 L217.1,186.5 L221.2,186.4 L225.2,186.4 L229.1,186.4 L232.9,186.6 L236.5,186.7 L240.0,187.0 L243.3,187.3 L246.4,187.6 L249.3,188.0 L252.1,188.5 L254.6,189.0 L257.0,189.5 L259.1,190.1 L261.0,190.7 L262.6,191.4 L264.1,192.0 L265.2,192.7 L266.2,193.4 L266.9,194.1 L267.4,194.8 L267.6,195.5 L267.6,196.2 L267.3,196.9 L266.8,197.6 L266.1,198.3 L265.1,199.0 L263.9,199.6 L262.5,200.2 L260.9,200.8 L259.1,201.3 L257.0,201.8 L254.8,202.3 L252.4,202.7 L249.9,203.1 L247.1,203.4 L244.3,203.7 L241.3,203.9 L238.1,204.1 L234.9,204.1 L231.5,204.2 L228.1,204.2 L224.6,204.1 L221.0,203.9 L217.4,203.7 L213.7,203.4 L210.0,203.0 L206.4,202.6 L202.7,202.1 L199.0,201.6 L195.4,200.9 L191.8,200.3 L188.3,199.5 L184.8,198.7 L181.4,197.8 L178.1,196.9 L174.9,195.9 L171.9,194.9 L168.9,193.8 L166.1,192.7 L163.4,191.5 L160.9,190.2 L158.5,189.0 L156.3,187.7 L154.3,186.3 L152.5,184.9 L150.8,183.5 L149.4,182.1 L148.1,180.7 L147.0,179.2 L146.1,177.7 L145.4,176.2 L145.0,174.7 L144.7,173.2 L144.6,171.7 L144.7,170.2 L145.0,168.8 L145.5,167.3 L146.2,165.8 L147.1,164.4 L148.2,163.0 L149.4,161.6 L150.8,160.2 L152.4,158.9 L154.1,157.6 L156.0,156.3 L158.0,155.1 L160.2,153.9 L162.5,152.7 L164.9,151.6 L167.3,150.6 L169.9,149.6 L172.6,148.6 L175.4,147.7 L178.2,146.8 L181.0,146.0 L183.9,145.3 L186.9,144.6 L189.8,144.0 L192.8,143.4 L195.8,142.8 L198.7,142.4 L201.6,141.9 L204.5,141.6 L207.4,141.2 L210.2,141.0 L212.9,140.7 L215.6,140.6 L218.2,140.4 L220.7,140.3 L223.0,140.3 L225.3,140.3 L227.5,140.3 L229.6,140.4 L231.5,140.5 L233.3,140.6 L234.9,140.7 L236.5,140.9 L237.8,141.1 L239.0,141.4 L240.1,141.6 L241.0,141.8 L241.8,142.1 L242.4,142.4 L242.8,142.7 L243.1,142.9 L243.2,143.2 L243.2,143.5 L243.0,143.8 L242.7,144.0 L242.2,144.3 L241.5,144.5 L240.8,144.7 L239.8,144.9 L238.8,145.1 L237.6,145.3 L236.3,145.4 L234.9,145.5 L233.4,145.6 L231.8,145.6 L230.0,145.6 L228.2,145.6 L226.3,145.5 L224.4,145.4 L222.3,145.3 L220.3,145.1 L218.1,144.9 L215.9,144.7 L213.7,144.4 L211.5,144.0 L209.3,143.6 L207.0,143.2 L204.8,142.7 L202.5,142.2 L200.3,141.7 L198.1,141.1 L196.0,140.5 L193.9,139.8 L191.8,139.1 L189.8,138.4 L187.8,137.6 L186.0,136.8 L184.2,136.0 L182.4,135.1 L180.8,134.2 L179.2,133.3 L177.8,132.4 L176.5,131.4 L175.2,130.5 L174.1,129.5 L173.0,128.4 L172.1,127.4 L171.3,126.4 L170.6,125.3 L170.1,124.3 L169.6,123.2 L169.3,122.1 L169.0,121.1 L168.9,120.0 L168.9,118.9 L169.1,117.9 L169.3,116.8 L169.6,115.8 L170.1,114.7 L170.6,113.7 L171.3,112.7 L172.0,111.7 L172.8,110.8 L173.8,109.8 L174.8,108.9 L175.8,108.0 L177.0,107.1 L178.2,106.2 L179.5,105.4 L180.8,104.6 L182.2,103.8 L183.6,103.1 L185.0,102.3 L186.5,101.6 L188.0,101.0 L189.5,100.3 L191.1,99.7 L192.6,99.1 L194.2,98.6 L195.7,98.1 L197.2,97.6 L198.7,97.1 L200.2,96.7 L201.7,96.2 L203.1,95.9 L204.5,95.5 L205.8,95.2 L207.1,94.8 L208.3,94.5 L209.5,94.3 L210.7,94.0 L211.7,93.8 L212.7,93.5 L213.6,93.3 L214.5,93.1 L215.3,93.0 L216.0,92.8 L216.7,92.6 L217.2,92.5 L217.7,92.3 L218.1,92.2 L218.4,92.0 L218.7,91.9 L218.9,91.7 L219.0,91.6 L219.0,91.4 L219.0,91.3 L218.8,91.1 L218.7,91.0 L218.4,90.8 L218.1,90.6 L217.7,90.4 L217.3,90.2 L216.8,90.0 L216.2,89.8 L215.7,89.6 L215.0,89.3 L214.3,89.0 L213.6,88.7 L212.9,88.4 L212.1,88.1 L211.3,87.8 L210.5,87.4 L209.7,87.1 L208.8,86.7 L207.9,86.3 L207.1,85.8 L206.2,85.4 L205.3,84.9 L204.5,84.4 L203.6,84.0 L202.8,83.4 L202.0,82.9 L201.2,82.4 L200.4,81.8 L199.7,81.2 L199.0,80.7 L198.3,80.1 L197.6,79.5 L197.0,78.8 L196.4,78.2 L195.9,77.6 L195.4,76.9 L194.9,76.3 L194.5,75.6 L194.1,75.0 L193.8,74.3 L193.5,73.7 L193.3,73.0 L193.1,72.3 L192.9,71.6 L192.8,71.0 L192.7,70.3 L192.7,69.6 L192.7,69.0 L192.7,68.3 L192.8,67.7 L192.9,67.0 L193.0,66.4 L193.2,65.7 L193.4,65.1 L193.6,64.5 L193.9,63.9 L194.1,63.3 L194.4,62.7 L194.7,62.1 L195.0,61.5 L195.3,61.0 L195.7,60.4 L196.0,59.9 L196.3,59.3 L196.7,58.8 L197.0,58.3 L197.3,57.8 L197.6,57.3 L197.9,56.8 L198.2,56.3 L198.5,55.9 L198.7,55.4 L199.0,54.9 L199.2,54.5 L199.4,54.0 L199.5,53.6"/>
+        <path id="spiral1" class="tree-spiral" d="M377.5,434.0 L377.0,436.7 L375.8,439.3 L374.0,441.9 L371.6,444.5 L368.6,447.0 L365.0,449.5 L360.8,451.9 L356.1,454.2 L350.8,456.4 L345.0,458.5 L338.7,460.5 L331.9,462.4 L324.7,464.1 L317.0,465.7 L309.0,467.2 L300.6,468.5 L291.8,469.7 L282.8,470.7 L273.5,471.5 L263.9,472.2 L254.2,472.7 L244.2,473.0 L234.2,473.1 L224.0,473.1 L213.8,472.8 L203.6,472.4 L193.4,471.8 L183.3,471.0 L173.2,470.1 L163.2,468.9 L153.4,467.6 L143.8,466.1 L134.5,464.5 L125.4,462.7 L116.5,460.7 L108.0,458.6 L99.9,456.3 L92.1,453.9 L84.7,451.3 L77.8,448.6 L71.3,445.9 L65.3,443.0 L59.7,440.0 L54.7,436.9 L50.3,433.7 L46.3,430.5 L42.9,427.1 L40.1,423.8 L37.9,420.4 L36.3,417.0 L35.2,413.5 L34.7,410.1 L34.8,406.6 L35.5,403.2 L36.8,399.7 L38.6,396.3 L41.1,393.0 L44.0,389.7 L47.6,386.5 L51.6,383.3 L56.2,380.2 L61.3,377.2 L66.8,374.3 L72.8,371.5 L79.2,368.9 L86.1,366.3 L93.3,363.9 L100.9,361.6 L108.8,359.5 L117.1,357.5 L125.6,355.6 L134.3,353.9 L143.2,352.4 L152.3,351.0 L161.6,349.8 L171.0,348.8 L180.4,347.9 L189.9,347.2 L199.4,346.7 L208.9,346.3 L218.3,346.1 L227.6,346.1 L236.8,346.3 L245.8,346.6 L254.7,347.0 L263.3,347.7 L271.7,348.4 L279.8,349.3 L287.6,350.4 L295.0,351.6 L302.1,352.9 L308.8,354.3 L315.1,355.9 L321.0,357.5 L326.5,359.3 L331.4,361.1 L335.9,363.1 L339.9,365.1 L343.4,367.1 L346.3,369.2 L348.8,371.4 L350.7,373.6 L352.0,375.8 L352.8,378.1 L353.1,380.3 L352.8,382.5 L352.0,384.7 L350.7,386.9 L348.8,389.1 L346.4,391.2 L343.4,393.3 L340.0,395.3 L336.1,397.2 L331.7,399.1 L326.9,400.9 L321.6,402.6 L315.9,404.2 L309.9,405.6 L303.4,407.0 L296.6,408.2 L289.5,409.3 L282.1,410.3 L274.4,411.1 L266.5,411.8 L258.3,412.4 L250.0,412.8 L241.5,413.0 L232.9,413.1 L224.3,413.1 L215.5,412.9 L206.8,412.5 L198.0,412.0 L189.3,411.3 L180.6,410.5 L172.0,409.5 L163.6,408.3 L155.3,407.0 L147.2,405.6 L139.3,404.0 L131.7,402.3 L124.3,400.4 L117.2,398.5 L110.4,396.4 L104.0,394.2 L97.9,391.8 L92.3,389.4 L87.0,386.9 L82.1,384.3 L77.7,381.6 L73.7,378.8 L70.2,376.0 L67.1,373.1 L64.6,370.2 L62.5,367.3 L60.9,364.3 L59.8,361.3 L59.2,358.2 L59.1,355.2 L59.6,352.2 L60.5,349.2 L61.9,346.2 L63.8,343.3 L66.2,340.4 L69.0,337.5 L72.3,334.7 L76.0,332.0 L80.2,329.4 L84.8,326.8 L89.7,324.3 L95.1,322.0 L100.8,319.7 L106.8,317.5 L113.2,315.4 L119.8,313.5 L126.7,311.7 L133.8,310.0 L141.2,308.4 L148.7,307.0 L156.4,305.7 L164.2,304.6 L172.1,303.6 L180.1,302.7 L188.1,302.0 L196.1,301.4 L204.2,301.0 L212.2,300.7 L220.1,300.6 L227.9,300.6 L235.6,300.7 L243.1,301.0 L250.5,301.4 L257.6,301.9 L264.6,302.6 L271.2,303.3 L277.6,304.2 L283.7,305.2 L289.5,306.3 L294.9,307.5 L300.0,308.8 L304.7,310.2 L309.0,311.6 L313.0,313.2 L316.5,314.8 L319.5,316.4 L322.2,318.1 L324.4,319.8 L326.1,321.6 L327.4,323.3 L328.3,325.1 L328.6,326.9 L328.6,328.7 L328.0,330.5 L327.0,332.3 L325.6,334.1 L323.7,335.8 L321.4,337.4 L318.7,339.1 L315.5,340.6 L312.0,342.1 L308.1,343.6 L303.8,344.9 L299.1,346.2 L294.1,347.4 L288.8,348.5 L283.2,349.5 L277.4,350.3 L271.2,351.1 L264.9,351.8 L258.3,352.3 L251.6,352.7 L244.7,353.0 L237.6,353.2 L230.5,353.2 L223.3,353.2 L216.0,352.9 L208.7,352.6 L201.4,352.1 L194.1,351.5 L186.8,350.8 L179.7,349.9 L172.6,348.9 L165.7,347.8 L158.9,346.5 L152.2,345.2 L145.8,343.7 L139.6,342.1 L133.6,340.4 L127.9,338.6 L122.5,336.7 L117.3,334.7 L112.5,332.7 L108.0,330.5 L103.9,328.3 L100.1,326.0 L96.6,323.6 L93.6,321.2 L90.9,318.8 L88.7,316.3 L86.8,313.8 L85.4,311.2 L84.4,308.6 L83.7,306.0 L83.5,303.5 L83.8,300.9 L84.4,298.3 L85.4,295.8 L86.9,293.2 L88.7,290.7 L90.9,288.3 L93.5,285.9 L96.5,283.5 L99.8,281.2 L103.5,279.0 L107.5,276.9 L111.8,274.8 L116.4,272.8 L121.3,270.9 L126.4,269.1 L131.8,267.4 L137.4,265.7 L143.2,264.2 L149.2,262.8 L155.3,261.5 L161.6,260.4 L167.9,259.3 L174.4,258.4 L180.9,257.5 L187.5,256.8 L194.1,256.2 L200.7,255.7 L207.2,255.4 L213.7,255.1 L220.2,255.0 L226.5,255.0 L232.7,255.1 L238.7,255.3 L244.6,255.6 L250.3,256.0 L255.9,256.5 L261.1,257.1 L266.2,257.8 L271.0,258.6 L275.5,259.5 L279.7,260.4 L283.7,261.4 L287.3,262.5 L290.6,263.6 L293.5,264.8 L296.1,266.0 L298.4,267.3 L300.3,268.6 L301.8,269.9 L303.0,271.2 L303.7,272.6 L304.2,274.0 L304.2,275.3 L303.9,276.7 L303.2,278.0 L302.1,279.4 L300.7,280.7 L299.0,281.9 L296.9,283.2 L294.4,284.3 L291.6,285.5 L288.6,286.6 L285.2,287.6 L281.5,288.5 L277.6,289.4 L273.4,290.2 L268.9,290.9 L264.3,291.6 L259.4,292.1 L254.3,292.6 L249.1,292.9 L243.7,293.2 L238.2,293.4 L232.6,293.4 L226.9,293.4 L221.1,293.3 L215.3,293.0 L209.4,292.7 L203.5,292.2 L197.7,291.7 L191.9,291.0 L186.1,290.2 L180.4,289.4 L174.9,288.4 L169.4,287.3 L164.1,286.2 L158.9,284.9 L153.9,283.6 L149.1,282.1 L144.5,280.6 L140.1,279.0 L135.9,277.4 L132.0,275.6 L128.3,273.8 L125.0,272.0 L121.9,270.1 L119.1,268.1 L116.6,266.1 L114.4,264.1 L112.5,262.0 L110.9,259.9 L109.7,257.8 L108.8,255.6 L108.2,253.5 L108.0,251.3 L108.1,249.2 L108.5,247.0 L109.2,244.9 L110.3,242.8 L111.6,240.7 L113.3,238.7 L115.3,236.7 L117.5,234.7 L120.1,232.8 L122.9,230.9 L126.0,229.1 L129.3,227.3 L132.8,225.7 L136.6,224.0 L140.6,222.5 L144.8,221.0 L149.1,219.6 L153.6,218.3 L158.3,217.1 L163.0,215.9 L167.9,214.9 L172.9,213.9 L177.9,213.0 L183.0,212.3 L188.1,211.6 L193.3,211.0 L198.4,210.5 L203.5,210.1 L208.6,209.7 L213.6,209.5 L218.5,209.4 L223.4,209.3 L228.1,209.3 L232.7,209.4 L237.2,209.6 L241.5,209.9 L245.6,210.2 L249.6,210.6 L253.3,211.1 L256.9,211.6 L260.2,212.2 L263.3,212.9 L266.1,213.6 L268.7,214.3 L271.1,215.1 L273.1,215.9 L274.9,216.8 L276.5,217.7 L277.7,218.6 L278.7,219.5 L279.3,220.4 L279.7,221.3 L279.8,222.3 L279.6,223.2 L279.2,224.1 L278.4,225.0 L277.4,225.9 L276.1,226.8 L274.6,227.6 L272.7,228.4 L270.7,229.1 L268.4,229.8 L265.9,230.5 L263.1,231.1 L260.2,231.7 L257.0,232.2 L253.7,232.6 L250.2,233.0 L246.5,233.3 L242.7,233.5 L238.8,233.7 L234.7,233.8 L230.6,233.8 L226.3,233.8 L222.0,233.6 L217.7,233.4 L213.3,233.1 L208.9,232.8 L204.5,232.3 L200.1,231.8 L195.7,231.2 L191.4,230.5 L187.1,229.7 L182.9,228.9 L178.8,228.0 L174.8,227.0 L170.9,226.0 L167.1,224.8 L163.5,223.7 L160.0,222.4 L156.7,221.1 L153.6,219.8 L150.7,218.3 L147.9,216.9 L145.4,215.4 L143.0,213.9 L140.9,212.3 L139.0,210.7 L137.4,209.0 L135.9,207.4 L134.8,205.7 L133.8,204.0 L133.1,202.3 L132.6,200.6 L132.4,198.9 L132.4,197.1 L132.7,195.4 L133.2,193.7 L133.9,192.1 L134.9,190.4 L136.1,188.8 L137.5,187.1 L139.1,185.6 L140.9,184.0 L143.0,182.5 L145.2,181.1 L147.6,179.6 L150.1,178.3 L152.9,176.9 L155.7,175.7 L158.7,174.5 L161.9,173.3 L165.1,172.2 L168.5,171.2 L171.9,170.2 L175.4,169.3 L179.0,168.4 L182.6,167.7 L186.3,167.0 L190.0,166.3 L193.6,165.7 L197.3,165.2 L201.0,164.8 L204.6,164.4 L208.2,164.1 L211.7,163.8 L215.2,163.6 L218.6,163.5 L221.9,163.4 L225.1,163.4 L228.1,163.4 L231.1,163.5 L233.9,163.7 L236.6,163.9 L239.1,164.1 L241.5,164.4 L243.7,164.7 L245.7,165.0 L247.5,165.4 L249.2,165.8 L250.6,166.2 L251.9,166.7 L253.0,167.1 L253.9,167.6 L254.6,168.1 L255.0,168.6 L255.3,169.1 L255.4,169.6 L255.3,170.1 L255.0,170.6 L254.5,171.0 L253.8,171.5 L252.9,171.9 L251.8,172.3 L250.6,172.7 L249.2,173.1 L247.6,173.4 L245.9,173.7 L244.0,174.0 L242.0,174.2 L239.8,174.4 L237.5,174.6 L235.1,174.7 L232.7,174.7 L230.1,174.7 L227.4,174.7 L224.6,174.6 L221.8,174.4 L219.0,174.2 L216.1,174.0 L213.1,173.7 L210.2,173.3 L207.2,172.9 L204.2,172.4 L201.3,171.9 L198.4,171.3 L195.5,170.7 L192.6,170.0 L189.8,169.3 L187.1,168.5 L184.4,167.7 L181.8,166.8 L179.3,165.9 L177.0,165.0 L174.7,164.0 L172.5,163.0 L170.4,161.9 L168.5,160.8 L166.7,159.7 L165.1,158.5 L163.5,157.3 L162.2,156.1 L161.0,154.9 L159.9,153.7 L159.0,152.4 L158.2,151.1 L157.6,149.9 L157.2,148.6 L156.9,147.3 L156.8,146.0 L156.8,144.7 L157.0,143.5 L157.3,142.2 L157.8,140.9 L158.5,139.7 L159.2,138.5 L160.2,137.3 L161.2,136.1 L162.4,134.9 L163.7,133.8 L165.1,132.7 L166.6,131.6 L168.2,130.6 L170.0,129.6 L171.8,128.6 L173.7,127.7 L175.6,126.8 L177.7,125.9 L179.7,125.1 L181.9,124.3 L184.1,123.6 L186.3,122.9 L188.5,122.2 L190.7,121.6 L193.0,121.0 L195.2,120.5 L197.5,120.0 L199.7,119.5 L201.9,119.1 L204.0,118.7 L206.1,118.4 L208.2,118.1 L210.2,117.8 L212.2,117.6 L214.0,117.4 L215.8,117.2 L217.6,117.1 L219.2,116.9 L220.8,116.9 L222.2,116.8 L223.5,116.8 L224.8,116.7 L225.9,116.7 L227.0,116.7 L227.9,116.8 L228.7,116.8 L229.4,116.9 L229.9,116.9 L230.4,117.0 L230.7,117.1 L231.0,117.1 L231.1,117.2 L231.1,117.2 L230.9,117.3 L230.7,117.4 L230.4,117.4 L229.9,117.4 L229.4,117.4 L228.7,117.4 L228.0,117.4 L227.2,117.4 L226.2,117.4 L225.2,117.3 L224.2,117.2 L223.0,117.1 L221.8,116.9 L220.5,116.8 L219.2,116.6 L217.8,116.3 L216.4,116.1 L215.0,115.8 L213.5,115.5 L212.0,115.2 L210.5,114.8 L208.9,114.4 L207.4,114.0 L205.8,113.6 L204.3,113.1 L202.8,112.6 L201.3,112.0 L199.8,111.5 L198.3,110.9 L196.9,110.3 L195.5,109.6 L194.2,109.0 L192.9,108.3 L191.7,107.6 L190.5,106.9 L189.3,106.1 L188.3,105.4 L187.3,104.6 L186.4,103.8 L185.5,103.0 L184.7,102.2 L184.0,101.3 L183.3,100.5 L182.8,99.7 L182.3,98.8 L181.9,97.9 L181.6,97.1 L181.3,96.2 L181.1,95.4 L181.0,94.5 L181.0,93.7 L181.0,92.8 L181.2,92.0 L181.3,91.1 L181.6,90.3 L181.9,89.5 L182.3,88.7 L182.7,87.9 L183.2,87.1 L183.8,86.3 L184.3,85.5 L185.0,84.8 L185.7,84.1 L186.4,83.3 L187.1,82.6 L187.9,82.0 L188.7,81.3 L189.5,80.7 L190.3,80.0 L191.2,79.4 L192.1,78.8 L192.9,78.2 L193.8,77.7 L194.7,77.1 L195.5,76.6 L196.4,76.1 L197.2,75.6 L198.0,75.2 L198.8,74.7 L199.6,74.2 L200.3,73.8 L201.0,73.4 L201.7,73.0 L202.4,72.6 L203.0,72.2 L203.6,71.8 L204.1,71.5 L204.6,71.1 L205.1,70.8 L205.5,70.4 L205.9,70.1 L206.2,69.7 L206.5,69.4 L206.7,69.1 L206.9,68.7 L207.1,68.4 L207.2,68.1 L207.3,67.7 L207.3,67.4 L207.3,67.1 L207.3,66.7 L207.2,66.4 L207.1,66.0 L207.0,65.6 L206.8,65.3 L206.6,64.9 L206.4,64.5 L206.1,64.1 L205.9,63.7 L205.6,63.3 L205.3,62.9 L205.0,62.5 L204.7,62.0 L204.3,61.6 L204.0,61.1 L203.7,60.7 L203.3,60.2 L203.0,59.7 L202.7,59.2 L202.4,58.7 L202.1,58.2 L201.8,57.7 L201.5,57.2 L201.3,56.6 L201.0,56.1 L200.8,55.5 L200.6,55.0 L200.5,54.4"/>
+        <g id="lights">
+        <g class="tree-light" data-u="0.077"><circle cx="45.6" cy="388.2" r="11" fill="#ffd76a" opacity=".16"/><circle cx="45.6" cy="388.2" r="3.4" fill="#fffbe8" stroke="#ffd76a" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.128"><circle cx="335.8" cy="363.0" r="11" fill="#ff6b7f" opacity=".16"/><circle cx="335.8" cy="363.0" r="3.4" fill="#fffbe8" stroke="#ff6b7f" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.194"><circle cx="85.3" cy="386.0" r="11" fill="#7ef0ff" opacity=".16"/><circle cx="85.3" cy="386.0" r="3.4" fill="#fffbe8" stroke="#7ef0ff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.237"><circle cx="165.8" cy="304.4" r="11" fill="#c79bff" opacity=".16"/><circle cx="165.8" cy="304.4" r="3.4" fill="#fffbe8" stroke="#c79bff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.284"><circle cx="322.6" cy="336.6" r="11" fill="#ffffff" opacity=".16"/><circle cx="322.6" cy="336.6" r="3.4" fill="#fffbe8" stroke="#ffffff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.328"><circle cx="122.4" cy="336.7" r="11" fill="#ffd76a" opacity=".16"/><circle cx="122.4" cy="336.7" r="3.4" fill="#fffbe8" stroke="#ffd76a" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.383"><circle cx="205.5" cy="255.5" r="11" fill="#ff6b7f" opacity=".16"/><circle cx="205.5" cy="255.5" r="3.4" fill="#fffbe8" stroke="#ff6b7f" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.440"><circle cx="250.7" cy="292.8" r="11" fill="#7ef0ff" opacity=".16"/><circle cx="250.7" cy="292.8" r="3.4" fill="#fffbe8" stroke="#7ef0ff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.494"><circle cx="114.5" cy="237.4" r="11" fill="#c79bff" opacity=".16"/><circle cx="114.5" cy="237.4" r="3.4" fill="#fffbe8" stroke="#c79bff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.543"><circle cx="269.9" cy="214.7" r="11" fill="#ffffff" opacity=".16"/><circle cx="269.9" cy="214.7" r="3.4" fill="#fffbe8" stroke="#ffffff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.603"><circle cx="160.6" cy="222.6" r="11" fill="#ffd76a" opacity=".16"/><circle cx="160.6" cy="222.6" r="3.4" fill="#fffbe8" stroke="#ffd76a" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.650"><circle cx="173.0" cy="169.9" r="11" fill="#ff6b7f" opacity=".16"/><circle cx="173.0" cy="169.9" r="3.4" fill="#fffbe8" stroke="#ff6b7f" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.706"><circle cx="245.8" cy="173.7" r="11" fill="#7ef0ff" opacity=".16"/><circle cx="245.8" cy="173.7" r="3.4" fill="#fffbe8" stroke="#7ef0ff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.746"><circle cx="168.8" cy="160.9" r="11" fill="#c79bff" opacity=".16"/><circle cx="168.8" cy="160.9" r="3.4" fill="#fffbe8" stroke="#c79bff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.817"><circle cx="225.1" cy="116.7" r="11" fill="#ffffff" opacity=".16"/><circle cx="225.1" cy="116.7" r="3.4" fill="#fffbe8" stroke="#ffffff" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.865"><circle cx="203.9" cy="112.9" r="11" fill="#ffd76a" opacity=".16"/><circle cx="203.9" cy="112.9" r="3.4" fill="#fffbe8" stroke="#ffd76a" stroke-width="1"/></g>
+        <g class="tree-light" data-u="0.917"><circle cx="187.0" cy="82.7" r="11" fill="#ff6b7f" opacity=".16"/><circle cx="187.0" cy="82.7" r="3.4" fill="#fffbe8" stroke="#ff6b7f" stroke-width="1"/></g>
+        </g>
+        <ellipse id="baseRingHalo" cx="200" cy="442" rx="192" ry="52"/>
+        <g data-u="0">
+          <ellipse id="baseRing" cx="200" cy="442" rx="192" ry="52"/>
+          <ellipse id="baseRing2" cx="200" cy="442" rx="158" ry="42"/>
+        </g>
+        <g id="starGroup" data-u="1">
+          <circle cx="200" cy="42" r="38" fill="url(#starGlow)"/>
+          <polygon points="200,26 204.24,36.06 215.05,36.78 206.68,44.06 209.36,54.78 200,48.5 190.64,54.78 193.32,44.06 184.95,36.78 195.76,36.06"
+                   fill="#ffd76a" stroke="#fff6cf" stroke-width="1.4"/>
+        </g>
+      </g>
+    </svg>
+  </div>
 
-            <!-- 树尖星星 -->
-            <circle cx="150" cy="40" r="42" fill="url(#star-glow)"/>
-            <polygon points="150,25 153.82,34.74 164.27,35.37 156.18,42.01 158.82,52.14 150,46.5 141.18,52.14 143.82,42.01 135.73,35.37 146.18,34.74"
-                     fill="#ffd76a" stroke="#fff3c4" stroke-width="1.5"/>
-        </svg>
-        <canvas class="particles" id="particles" aria-hidden="true"></canvas>
-    </div>
+  <canvas id="fx" aria-hidden="true"></canvas>
 
-    <p class="sr-only">光粒子从圣诞树最底部出发，沿着树身一圈圈螺旋上升，逐渐收拢并汇聚到树尖的星星处；动画循环播放，可用下方按钮暂停或播放。</p>
-    <button class="motion-toggle" id="motion-toggle" type="button" aria-pressed="true">暂停光粒子</button>
+  <!-- 文案 -->
+  <pre class="code-deco" id="codeDeco" aria-hidden="true">const tree = spiral(&#123; light: true &#125;);
+const wishes = ["peace", "joy", "love"];
 
-    <script>
-        (function () {
-            'use strict';
-            var stage = document.getElementById('stage');
-            var canvas = document.getElementById('particles');
-            var toggle = document.getElementById('motion-toggle');
-            var ctx = canvas.getContext ? canvas.getContext('2d') : null;
-            if (!ctx) { toggle.hidden = true; return; }
+while (winter.night) &#123;
+  star.shine(2027);
+  aurora.dance(sky);
+  wish("Merry Christmas");
+&#125;
 
-            var TAU = Math.PI * 2;
-            var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-            var colors = ['#ffd76a', '#fff6cf', '#a9f0b6'];
-            var sprites = colors.map(function (color) {
-                var s = document.createElement('canvas');
-                s.width = s.height = 64;
-                var c = s.getContext('2d');
-                var g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-                g.addColorStop(0, '#ffffff');
-                g.addColorStop(0.18, color);
-                g.addColorStop(1, 'rgba(0,0,0,0)');
-                c.fillStyle = g;
-                c.fillRect(0, 0, 64, 64);
-                return s;
-            });
+// 代码，也可以这么浪漫</pre>
+  <h1 class="headline" id="headline">代码，也可以这么<span class="gold-calligraphy">浪漫</span></h1>
+  <div class="merry-wrap" id="merryWrap">
+    <p class="merry">Merry Christmas</p>
+    <svg class="merry-swash" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="goldLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ffd76a" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#ffd76a" stop-opacity=".9"/>
+          <stop offset="1" stop-color="#ffd76a" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="M10,28 C150,8 220,36 300,20 C380,4 450,32 590,14" fill="none" stroke="url(#goldLine)" stroke-width="1.6"/>
+      <path d="M55,34 C170,22 235,40 300,29 C365,18 430,34 545,24" fill="none" stroke="url(#goldLine)" stroke-width="1" opacity=".6"/>
+    </svg>
+  </div>
 
-            // 以 SVG viewBox(300x400) 为坐标基准，缩放后与树形对齐
-            var geom = { scale: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
-            var CX = 150, BASE_Y = 306, APEX_Y = 44, BASE_R = 96, TURNS = 3.2;
-            var particles = [];
-            var raf = 0, last = 0, playing = false, userStarted = false;
+  <!-- 收尾：金色 2027 + 水面倒影（下方不放任何小字） -->
+  <div class="year-wrap" id="yearWrap" aria-hidden="true">
+    <div class="year">2027</div>
+    <div class="year-reflect">2027</div>
+  </div>
+  <div class="flash" id="flash" aria-hidden="true"></div>
 
-            function randomParticle() {
-                return {
-                    t: Math.random(),
-                    speed: 0.085 + Math.random() * 0.075,   // 每秒上升比例，约 6~12 秒从底到顶
-                    phase: Math.random() * TAU,
-                    color: Math.floor(Math.random() * colors.length),
-                    size: 2 + Math.random() * 2,
-                    alpha: 0.55 + Math.random() * 0.45
-                };
-            }
+  <div class="controls" id="controls">
+    <button id="btnPause" type="button" aria-pressed="false">暂停</button>
+    <button id="btnReplay" type="button">重播</button>
+  </div>
+  <p class="sr-only" id="status" role="status" aria-live="polite">静态画面：完整的极光夜空与白色线框光螺旋圣诞树。</p>
+  <p class="sr-only">一次性约 19 秒动画：第一幕白色线框螺旋圣诞树由下往上生长、金色光粒子沿螺旋汇聚树尖并定格；光弧转场后进入第二幕，金色粒子倒计时 3、2、1，金红紫青彩色球形烟花齐放，随后金色环形与瀑布烟花绽放在海面并留下倒影，最后大号金色 2027 与水面倒影淡出定格。可使用暂停与重播控件。</p>
+</main>
 
-            function resize() {
-                var rect = stage.getBoundingClientRect();
-                if (!rect.width || !rect.height) return;
-                var dpr = Math.min(window.devicePixelRatio || 1, 2);
-                geom.w = rect.width; geom.h = rect.height; geom.dpr = dpr;
-                canvas.width = Math.round(rect.width * dpr);
-                canvas.height = Math.round(rect.height * dpr);
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                geom.scale = Math.min(rect.width / 300, rect.height / 400);
-                geom.ox = (rect.width - 300 * geom.scale) / 2;
-                geom.oy = (rect.height - 400 * geom.scale) / 2;
+<script>
+(function () {
+  'use strict';
+  var stage = document.getElementById('stage');
+  var canvas = document.getElementById('fx');
+  var treeSvg = document.getElementById('treeSvg');
+  var treeLayer = document.getElementById('treeLayer');
+  var treeReflect = document.getElementById('treeReflect');
+  var headline = document.getElementById('headline');
+  var merryWrap = document.getElementById('merryWrap');
+  var codeDeco = document.getElementById('codeDeco');
+  var yearWrap = document.getElementById('yearWrap');
+  var flashEl = document.getElementById('flash');
+  var cityLights = document.getElementById('cityLights');
+  var btnPause = document.getElementById('btnPause');
+  var btnReplay = document.getElementById('btnReplay');
+  var statusEl = document.getElementById('status');
+  var spiral1 = document.getElementById('spiral1');
+  var spiral2 = document.getElementById('spiral2');
+  var detailEls = [].slice.call(document.querySelectorAll('[data-u]'));
 
-                var count = Math.min(110, Math.max(44, Math.round(rect.width / 5)));
-                while (particles.length < count) particles.push(randomParticle());
-                if (particles.length > count) particles.length = count;
-                draw();
-            }
+  var ctx = null;
+  try { ctx = canvas.getContext ? canvas.getContext('2d') : null; } catch (e) { ctx = null; }
+  var hasCanvas = !!ctx;
+  var reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var reduce = !!(reduceMQ && reduceMQ.matches);
+  var staticMode = reduce || !hasCanvas;   // 完整静态画面降级
+  var userStarted = false;
 
-            // t=0 树底，t=1 树尖；半径随高度线性收拢 => 螺旋贴合圆锥形树冠
-            function position(p, t) {
-                var r = BASE_R * (1 - t) * 0.94 + 2;
-                var angle = p.phase + t * TAU * TURNS;
-                var sin = Math.sin(angle), cos = Math.cos(angle);
-                var vx = CX + r * cos;
-                var vy = BASE_Y - t * (BASE_Y - APEX_Y) + r * sin * 0.16; // 轻微透视，让螺旋更立体
-                return {
-                    x: geom.ox + vx * geom.scale,
-                    y: geom.oy + vy * geom.scale,
-                    front: (sin + 1) / 2,   // 朝向观察者的一面更亮更大
-                    fade: Math.min(1, t / 0.08) * Math.min(1, (1 - t) / 0.18)
-                };
-            }
+  var TAU = Math.PI * 2;
+  var T = 19;                 // 一次性线性时间轴总长（秒）
+  var W = 1, HH = 1, S = 1, horizon = 1, dpr = 1;
+  var TG = { s: 1, ox: 0, oy: 0 };
+  var t = 0, playing = false, ended = false, raf = 0, last = 0;
+  var fired = {};
+  var sparks = [], sparkPool = [], spiral = [], digitParts = [];
+  var currentDigit = null, digCanvas = null, digCtx = null;
+  var len1 = 0, len2 = 0;
 
-            function dot(p, t, opacityScale) {
-                var q = position(p, t);
-                if (q.fade <= 0) return;
-                var a = p.alpha * q.fade * opacityScale * (0.55 + 0.45 * q.front);
-                if (a <= 0) return;
-                // 越接近树尖光点越小，螺旋收拢时不会在星星处糊成一团白光
-                var d = (p.size * (0.8 + 0.4 * q.front)) * 7 * (0.45 + 0.55 * (1 - t));
-                ctx.globalAlpha = a;
-                ctx.drawImage(sprites[p.color], q.x - d / 2, q.y - d / 2, d, d);
-            }
+  // 与生成好的 SVG 完全一致的螺旋几何（viewBox 0 0 400 520）
+  var CX = 200, BASE_Y = 434, H = 380, BASE_R = 176, TURNS = 7.2, SQ = 0.30;
+  function helix(u, ph) {
+    var r = BASE_R * (1 - u) + 1.5, a = u * TAU * TURNS + ph;
+    return { x: CX + r * Math.cos(a), y: BASE_Y - u * H + r * Math.sin(a) * SQ };
+  }
+  function toStage(p) { return { x: TG.ox + p.x * TG.s, y: TG.oy + p.y * TG.s }; }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function smooth(a, b, x) { var u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
 
-            function draw() {
-                ctx.clearRect(0, 0, geom.w, geom.h);
-                ctx.globalCompositeOperation = 'lighter';
-                for (var i = 0; i < particles.length; i++) {
-                    var p = particles[i];
-                    dot(p, Math.max(0, p.t - 0.014), 0.3); // 淡淡的拖尾
-                    dot(p, p.t, 1);
-                }
-                ctx.globalCompositeOperation = 'source-over';
-                ctx.globalAlpha = 1;
-            }
+  // 预渲染光点精灵：金 / 白 / 红 / 紫 / 青 / 绿
+  var PALETTE = ['#ffd76a', '#fff6cf', '#ff6b7f', '#b98bff', '#66eaff', '#a9f5c8'];
+  var sprites = [];
+  if (hasCanvas) {
+    sprites = PALETTE.map(function (color) {
+      var s = document.createElement('canvas'); s.width = s.height = 64;
+      var c = s.getContext('2d');
+      var g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.18, color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+      return s;
+    });
+  }
+  function dot(x, y, d, ci, a) {
+    if (!sprites.length || a <= 0.003 || d <= 0) return;
+    ctx.globalAlpha = a > 1 ? 1 : a;
+    ctx.drawImage(sprites[ci % sprites.length], x - d / 2, y - d / 2, d, d);
+  }
 
-            function frame(now) {
-                var dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
-                last = now;
-                for (var i = 0; i < particles.length; i++) {
-                    var p = particles[i];
-                    p.t += p.speed * dt;
-                    if (p.t > 1) {
-                        p.t -= 1;
-                        p.phase = Math.random() * TAU;
-                        p.color = Math.floor(Math.random() * colors.length);
-                    }
-                }
-                draw();
-                raf = requestAnimationFrame(frame);
-            }
+  // ---------- 第一幕：沿螺旋上升并汇聚树尖的金色粒子 ----------
+  function mkSpiral() {
+    return {
+      start: Math.random() * 6.2, dur: 3.4 + Math.random() * 2.4, gap: Math.random() * 1.1,
+      phase: Math.random() * TAU, ci: Math.random() < .75 ? 0 : 1,
+      size: 2 + Math.random() * 2.4, alpha: .55 + Math.random() * .45,
+      jx: (Math.random() - .5) * 9, jy: (Math.random() - .5) * 9
+    };
+  }
+  function resetSpiral() {
+    for (var i = 0; i < spiral.length; i++) {
+      spiral[i].start = Math.random() * 6.2;
+      spiral[i].phase = Math.random() * TAU;
+    }
+  }
+  function drawSpiral(t) {
+    var act = 1 - smooth(9.9, 10.75, t);
+    if (act <= 0) return;
+    var stream = .16 + .84 * (1 - smooth(6.1, 7.7, t));   // 成形后趋于定格
+    for (var i = 0; i < spiral.length; i++) {
+      var p = spiral[i];
+      if (t < p.start) continue;
+      var u = (t - p.start) / p.dur;
+      if (u > 1) { p.start = t + p.gap; p.phase = Math.random() * TAU; continue; }
+      var q = toStage(helix(u, p.phase));
+      var env = smooth(0, .06, u) * (1 - smooth(.88, 1, u));
+      var a = p.alpha * env * stream * act;
+      var d = p.size * 7 * (.7 + .5 * (1 - u)) * S + 3;
+      dot(q.x + p.jx * S, q.y + p.jy * S, d, p.ci, a);
+      var q2 = toStage(helix(Math.max(0, u - .012), p.phase));
+      dot(q2.x + p.jx * S, q2.y + p.jy * S, d * .7, p.ci, a * .35);
+      // 水面倒影：把树身光点镜像到海面
+      var ryf = horizon + (horizon - q.y) * .5;
+      if (q.y < horizon && ryf < HH * 1.03) dot(q.x, ryf, d * .72, p.ci, a * .24);
+    }
+    var flare = smooth(6.4, 7.05, t) * (1 - smooth(7.2, 8.6, t));
+    if (flare > .001) {
+      var st = toStage({ x: CX, y: 42 });
+      dot(st.x, st.y, 90 * S + 40, 0, flare * .5 * act);
+    }
+  }
 
-            function stopLoop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } last = 0; }
+  // ---------- 拖尾流星 ----------
+  var METEORS = [
+    { at: 2.3, x0: -.08, y0: .12, x1: .52, y1: .02, dur: .9 },
+    { at: 4.9, x0: .62, y0: .06, x1: 1.08, y1: .26, dur: .85 },
+    { at: 8.1, x0: -.05, y0: .34, x1: .46, y1: .14, dur: .95 }
+  ];
+  function drawMeteors(t) {
+    for (var i = 0; i < METEORS.length; i++) {
+      var m = METEORS[i], p = (t - m.at) / m.dur;
+      if (p < 0 || p > 1) continue;
+      var e = p * p * (3 - 2 * p);
+      var x = lerp(m.x0, m.x1, e) * W, y = lerp(m.y0, m.y1, e) * HH;
+      var dx = (m.x1 - m.x0) * W, dy = (m.y1 - m.y0) * HH;
+      var L = Math.sqrt(dx * dx + dy * dy) || 1, tail = Math.min(W, HH) * .22;
+      var tx = x - dx / L * tail, ty = y - dy / L * tail;
+      var g = ctx.createLinearGradient(tx, ty, x, y);
+      g.addColorStop(0, 'rgba(255,215,120,0)');
+      g.addColorStop(.65, 'rgba(255,225,150,.22)');
+      g.addColorStop(1, 'rgba(255,255,230,.85)');
+      ctx.globalAlpha = Math.sin(Math.PI * p);
+      ctx.strokeStyle = g; ctx.lineWidth = 2.2 * S + .6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+      dot(x, y, 26 * S + 8, 1, Math.sin(Math.PI * p) * .8);
+    }
+  }
 
-            function sync() {
-                var active = playing && !document.hidden;
-                if (active && !raf) raf = requestAnimationFrame(frame);
-                if (!active && raf) stopLoop();
-                toggle.textContent = playing ? '暂停光粒子' : '播放光粒子';
-                toggle.setAttribute('aria-pressed', String(playing));
-                if (!playing) draw();  // 暂停/减少动态效果时保留一帧静态粒子
-            }
+  // ---------- 光弧转场 ----------
+  function drawTransition(t) {
+    var a = 9.95, b = 11.0;
+    if (t < a || t > b) return;
+    var p = (t - a) / (b - a);
+    ctx.globalAlpha = 1; ctx.setLineDash([]);
+    function arc() {
+      ctx.beginPath(); ctx.moveTo(-20, HH * .68);
+      ctx.quadraticCurveTo(W * .48, -HH * .12, W + 20, HH * .30);
+    }
+    ctx.strokeStyle = 'rgba(150,220,255,.10)'; ctx.lineWidth = 16 * S + 4;
+    arc(); ctx.stroke();
+    ctx.setLineDash([W * .28 + 60, W * 4]);
+    ctx.lineDashOffset = -p * (W * 1.9);
+    ctx.strokeStyle = 'rgba(255,240,190,.85)'; ctx.lineWidth = 3 * S + 1.2;
+    arc(); ctx.stroke();
+    ctx.setLineDash([]);
+    var u = clamp(p, 0, 1), iu = 1 - u;
+    var hx = iu * iu * (-20) + 2 * iu * u * (W * .48) + u * u * (W + 20);
+    var hy = iu * iu * (HH * .68) + 2 * iu * u * (-HH * .12) + u * u * (HH * .30);
+    dot(hx, hy, 90 * S + 30, 1, Math.sin(Math.PI * p) * .75);
+  }
 
-            function setPlaying(value) {
-                playing = value;
-                sync();
-            }
+  // ---------- 金色粒子倒计时 3 / 2 / 1（含水面倒影） ----------
+  var SLOTS = [['3', 11.0, 12.0], ['2', 12.0, 13.0], ['1', 13.0, 14.0]];
+  function buildDigit(d) {
+    if (!digCanvas) {
+      digCanvas = document.createElement('canvas'); digCanvas.width = 220; digCanvas.height = 280;
+      digCtx = digCanvas.getContext ? digCanvas.getContext('2d', { willReadFrequently: true }) : null;
+    }
+    if (!digCtx) return;
+    digCtx.clearRect(0, 0, 220, 280);
+    digCtx.fillStyle = '#fff';
+    digCtx.font = 'bold 240px "DejaVu Serif", Georgia, serif';
+    digCtx.textAlign = 'center'; digCtx.textBaseline = 'middle';
+    digCtx.fillText(d, 110, 142);
+    var data;
+    try { data = digCtx.getImageData(0, 0, 220, 280).data; } catch (e) { return; }
+    var pts = [];
+    for (var y = 0; y < 280; y += 7) {
+      for (var x = 0; x < 220; x += 7) {
+        if (data[(y * 220 + x) * 4 + 3] > 110) pts.push([x - 110, y - 142]);
+      }
+    }
+    for (var i = pts.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), tmp = pts[i]; pts[i] = pts[j]; pts[j] = tmp;
+    }
+    var n = Math.min(110, pts.length);   // 沿用现有 110 粒子上限
+    while (digitParts.length < n) digitParts.push({});
+    digitParts.length = n;
+    for (var k = 0; k < n; k++) {
+      var q = digitParts[k], pt = pts[k];
+      q.tx = pt[0]; q.ty = pt[1];
+      q.sx = (Math.random() - .5) * W * .9;
+      q.sy = (Math.random() - .5) * HH * .7;
+      q.ci = Math.random() < .8 ? 0 : 1;
+      q.w = 3 + Math.random() * 3;
+    }
+    currentDigit = d;
+  }
+  function drawCountdown(t) {
+    var slot = null;
+    for (var i = 0; i < SLOTS.length; i++) {
+      if (t >= SLOTS[i][1] && t < SLOTS[i][2]) { slot = SLOTS[i]; break; }
+    }
+    if (!slot) return;
+    var d = slot[0], local = (t - slot[1]) / (slot[2] - slot[1]);
+    if (currentDigit !== d) buildDigit(d);
+    var env = smooth(0, .14, local) * (1 - smooth(.72, 1, local));
+    var ds = Math.min(W / 380, HH / 620), cy = HH * .55;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffd76a';
+    ctx.font = 'bold ' + Math.round(240 * ds) + 'px "DejaVu Serif", Georgia, serif';
+    ctx.globalAlpha = .42 * env;
+    ctx.shadowColor = 'rgba(255,205,100,.85)'; ctx.shadowBlur = 26 * S + 8;
+    ctx.fillText(d, W / 2, cy);
+    ctx.shadowBlur = 0;
+    var ry = horizon + (horizon - cy) * .55;
+    ctx.save();
+    ctx.translate(W / 2, ry); ctx.scale(1, -.5);
+    ctx.globalAlpha = .12 * env;
+    ctx.fillText(d, 0, 0);
+    ctx.restore();
+    var conv = smooth(0, .46, local), scatter = smooth(.72, 1, local);
+    for (var k = 0; k < digitParts.length; k++) {
+      var q = digitParts[k];
+      var wob = (1 - conv) * 12 * S * Math.sin(t * 6 + k);
+      var x = W / 2 + lerp(q.sx, q.tx * ds, conv) + wob + scatter * q.tx * ds * .25;
+      var y = cy + lerp(q.sy, q.ty * ds, conv) + scatter * q.ty * ds * .18;
+      var a = env * (.75 + .25 * Math.sin(t * 9 + k * 1.7));
+      var sz = (q.w + 5) * S + 5;
+      dot(x, y, sz, q.ci, a * .95);
+      if (y < horizon) dot(x, horizon + (horizon - y) * .55, sz * .8, q.ci, a * .16);
+    }
+  }
 
-            toggle.addEventListener('click', function () {
-                userStarted = true;               // 用户主动启动优先于系统减少动态偏好
-                setPlaying(!playing);
-            });
-            document.addEventListener('visibilitychange', sync);
-            if (reduceMotion && reduceMotion.addEventListener) {
-                reduceMotion.addEventListener('change', function (e) {
-                    if (!userStarted) setPlaying(!e.matches);
-                });
-            }
-            if (window.ResizeObserver) {
-                new ResizeObserver(resize).observe(stage);
-            } else {
-                window.addEventListener('resize', resize);
-            }
+  // ---------- 彩色球形 / 金色环形 / 瀑布烟花（含水面倒影） ----------
+  var BURSTS = [
+    { t: 14.05, x: .26, y: .34, c: 0, kind: 'sphere' },
+    { t: 14.38, x: .70, y: .30, c: 2, kind: 'sphere' },
+    { t: 14.72, x: .46, y: .25, c: 3, kind: 'sphere' },
+    { t: 15.05, x: .80, y: .46, c: 4, kind: 'sphere' },
+    { t: 15.38, x: .18, y: .44, c: 0, kind: 'sphere' },
+    { t: 15.72, x: .60, y: .32, c: 3, kind: 'sphere' },
+    { t: 16.05, x: .38, y: .42, c: 4, kind: 'sphere' },
+    { t: 16.40, x: .50, y: .36, c: 0, kind: 'ring' },
+    { t: 16.82, x: .28, y: .22, c: 0, kind: 'waterfall' },
+    { t: 17.16, x: .72, y: .22, c: 0, kind: 'waterfall' },
+    { t: 17.48, x: .50, y: .30, c: 0, kind: 'ring' },
+    { t: 17.78, x: .50, y: .20, c: 0, kind: 'waterfall' }
+  ];
+  function spawnBurst(b) {
+    var n = b.kind === 'sphere' ? 36 : 42;
+    if (sparks.length + n > 220) n = Math.max(0, 220 - sparks.length);
+    var x = b.x * W, y = b.y * HH;
+    for (var i = 0; i < n; i++) {
+      var s = sparkPool.pop() || {}, ang, sp;
+      if (b.kind === 'sphere') {
+        ang = Math.random() * TAU; sp = (155 + Math.random() * 55) * S;
+        s.vx = Math.cos(ang) * sp; s.vy = Math.sin(ang) * sp - 18 * S;
+        s.life = s.max = 1.15 + Math.random() * .6; s.g = 55 * S;
+      } else if (b.kind === 'ring') {
+        ang = (i / n) * TAU; sp = 215 * S;
+        s.vx = Math.cos(ang) * sp; s.vy = Math.sin(ang) * sp * .86;
+        s.life = s.max = 1.4 + Math.random() * .35; s.g = 40 * S;
+      } else {
+        s.vx = (Math.random() - .5) * 65 * S;
+        s.vy = (55 + Math.random() * 120) * S;
+        s.life = s.max = 1.5 + Math.random() * .7; s.g = 140 * S;
+      }
+      s.x = x + (Math.random() - .5) * 18 * S;
+      s.y = y + (Math.random() - .5) * 14 * S;
+      s.ci = (b.kind === 'waterfall' && Math.random() < .3) ? 1 : b.c;
+      s.size = (b.kind === 'waterfall' ? 2.2 : 2.8) + Math.random() * 2.2;
+      sparks.push(s);
+    }
+  }
+  function drawSparks(t, dt) {
+    for (var i = 0; i < BURSTS.length; i++) {
+      if (t >= BURSTS[i].t && !fired[i]) { fired[i] = true; spawnBurst(BURSTS[i]); }
+    }
+    var fade = 1 - smooth(17.95, 18.9, t), drag = Math.pow(.986, dt * 60);
+    for (var j = sparks.length - 1; j >= 0; j--) {
+      var s = sparks[j];
+      s.life -= dt;
+      if (s.life <= 0 || s.y > HH * 1.12 || s.x < -W * .2 || s.x > W * 1.2) {
+        sparkPool.push(s); sparks[j] = sparks[sparks.length - 1]; sparks.pop(); continue;
+      }
+      s.vx *= drag; s.vy = s.vy * drag + s.g * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      var lr = s.life / s.max, a = fade * clamp(lr * 1.5, 0, 1) * .9;
+      var d = (s.size * 3 + 2) * (.55 + .45 * lr) * S + 2;
+      dot(s.x, s.y, d, s.ci, a);
+      if (s.y < horizon) {
+        dot(s.x, horizon + (horizon - s.y) * .45, d * .85, s.ci, a * .16);
+      }
+    }
+  }
+  // 每组烟花绽放瞬间的中心闪光
+  function drawBurstFlashes(t) {
+    for (var i = 0; i < BURSTS.length; i++) {
+      var b = BURSTS[i], age = t - b.t;
+      if (age < 0 || age > .42) continue;
+      var k = 1 - age / .42;
+      dot(b.x * W, b.y * HH, (110 * k + 24) * S + 12, b.c, k * .5);
+    }
+  }
+  // 烟花在水面上的破碎倒影（横向光带，越远越淡）
+  function drawWaterShimmer(t) {
+    var fade = 1 - smooth(17.95, 18.9, t);
+    for (var i = 0; i < BURSTS.length; i++) {
+      var b = BURSTS[i], age = t - b.t;
+      if (age < 0 || age > 1.8) continue;
+      var a = (1 - age / 1.8) * fade * .28, x = b.x * W;
+      for (var k = 0; k < 7; k++) {
+        var yy = horizon + HH * (.012 + k * .028);
+        var wd = HH * .105 * (1 - k / 8) * (b.kind === 'waterfall' ? 1.35 : 1)
+               * (1 - age / 2.4) * (.72 + .28 * Math.abs(Math.sin(k * 2.3 + i)));
+        ctx.globalAlpha = a * (1 - k / 8);
+        ctx.fillStyle = PALETTE[b.c];
+        ctx.fillRect(x - wd / 2 + Math.sin(k * 1.7 + i) * 5 * S, yy, Math.max(1, wd), 1.2 * S + .6);
+      }
+    }
+  }
 
-            resize();
-            setPlaying(!(reduceMotion && reduceMotion.matches)); // 尊重 prefers-reduced-motion
-        })();
-    </script>
+  // ---------- 时间轴驱动 ----------
+  function renderDOM(t) {
+    var g = smooth(.4, 6.9, t);
+    if (len1) {
+      spiral1.setAttribute('stroke-dasharray', len1);
+      spiral2.setAttribute('stroke-dasharray', len2);
+      spiral1.setAttribute('stroke-dashoffset', (len1 * (1 - g)).toFixed(1));
+      spiral2.setAttribute('stroke-dashoffset', (len2 * (1 - g)).toFixed(1));
+    }
+    for (var i = 0; i < detailEls.length; i++) {
+      var el = detailEls[i], u = parseFloat(el.getAttribute('data-u')) || 0;
+      el.setAttribute('opacity', clamp((g - u * .82) * 5.5, 0, 1).toFixed(2));
+    }
+    var act1 = 1 - smooth(9.95, 10.75, t);
+    treeLayer.style.opacity = act1.toFixed(3);
+    treeReflect.style.opacity = (act1 * .7).toFixed(3);
+    headline.style.opacity = (act1 * smooth(.15, 1.5, t)).toFixed(3);
+    merryWrap.style.opacity = (act1 * smooth(1.0, 2.4, t)).toFixed(3);
+    codeDeco.style.opacity = (act1 * .9 * smooth(0, 1.8, t)).toFixed(3);
+    flashEl.style.opacity = (.62 * smooth(9.95, 10.42, t) * (1 - smooth(10.42, 10.95, t))).toFixed(3);
+    cityLights.style.opacity = (.4 + .45 * smooth(10.3, 11.2, t)).toFixed(2);
+    yearWrap.style.opacity = smooth(17.85, 18.55, t).toFixed(3);
+  }
+  function renderCanvas(t, dt) {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, W, HH);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1;
+    if (t < 10.8) { drawSpiral(t); drawMeteors(t); }
+    drawTransition(t);
+    drawCountdown(t);
+    drawSparks(t, dt);
+    if (t > 13.9 && t < 19) { drawBurstFlashes(t); drawWaterShimmer(t); }
+    ctx.setLineDash([]);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+  function phaseOf(t) {
+    if (t < 6.9)  return ['tree-grow', '第一幕：白色线框螺旋圣诞树由下往上生长，金色光粒子沿螺旋上升'];
+    if (t < 9.95) return ['tree-hold', '第一幕：圣诞树已成形定格，树顶星与彩灯点亮'];
+    if (t < 11.0) return ['transition', '转场：光弧划过，切换到跨年夜'];
+    if (t < 12.0) return ['count-3', '第二幕：金色粒子倒计时 3'];
+    if (t < 13.0) return ['count-2', '第二幕：金色粒子倒计时 2'];
+    if (t < 14.0) return ['count-1', '第二幕：金色粒子倒计时 1'];
+    if (t < 16.4) return ['fireworks-color', '第二幕：金、红、紫、青彩色球形烟花齐放'];
+    if (t < 17.9) return ['fireworks-gold', '第二幕：金色环形与瀑布烟花，海面倒影'];
+    return ['year-2027', '收尾：大号金色 2027 与水面倒影，淡出定格'];
+  }
+  function render(t, dt) {
+    if (staticMode) { applyStatic(); return; }
+    renderDOM(t);
+    renderCanvas(t, dt);
+    var ph = phaseOf(t);
+    if (stage.dataset.phase !== ph[0]) { stage.dataset.phase = ph[0]; statusEl.textContent = ph[1]; }
+  }
+  function applyStatic() {
+    spiral1.removeAttribute('stroke-dasharray'); spiral2.removeAttribute('stroke-dasharray');
+    spiral1.setAttribute('stroke-dashoffset', '0'); spiral2.setAttribute('stroke-dashoffset', '0');
+    for (var i = 0; i < detailEls.length; i++) detailEls[i].setAttribute('opacity', '1');
+    treeLayer.style.opacity = '1'; treeReflect.style.opacity = '.7';
+    headline.style.opacity = '1'; merryWrap.style.opacity = '1'; codeDeco.style.opacity = '.9';
+    flashEl.style.opacity = '0'; cityLights.style.opacity = '.45'; yearWrap.style.opacity = '0';
+    if (ctx) {
+      ctx.clearRect(0, 0, W, HH);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
+      for (var k = 0; k < 90; k++) {           // 静态画面也保留上升的金色光点
+        var u = (k + .5) / 90, ph = (k * 2.39996) % TAU;
+        var q = toStage(helix(u, ph));
+        var sn = Math.sin(k * 2.1);
+        var d = (10 + 6 * Math.sin(k * 1.3)) * S + 5;
+        var a = .32 + .18 * sn * sn;
+        dot(q.x, q.y, d, 0, a);
+        var ryf = horizon + (horizon - q.y) * .5;
+        if (q.y < horizon && ryf < HH * 1.03) dot(q.x, ryf, d * .72, 0, a * .24);
+      }
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    }
+    stage.dataset.phase = 'static';
+    statusEl.textContent = '静态画面：完整的极光夜空与白色线框光螺旋圣诞树，可点击播放动画或重播。';
+  }
+
+  function finish() {
+    render(T, 0);
+    playing = false; ended = true;
+    stage.dataset.phase = 'ended';
+    statusEl.textContent = '动画结束并定格：金色 2027 与水面倒影。可点击重播。';
+    sync();
+  }
+  function loop(now) {
+    var dtRaw = last ? (now - last) / 1000 : 0;
+    last = now;
+    var dt = Math.min(dtRaw, .12);          // 物理步长上限，避免切标签回来后跳变
+    if (playing) {
+      // 时间轴按真实时钟线性推进：低帧率设备上仍约 19 秒结束
+      t = Math.min(T, t + Math.min(dtRaw, .5));
+      render(t, dt);
+      if (t >= T) { finish(); return; }
+    }
+    raf = window.requestAnimationFrame(loop);
+  }
+  function sync() {
+    var active = playing && !document.hidden;
+    if (active && !raf) { last = 0; raf = window.requestAnimationFrame(loop); }
+    if (!active && raf) { window.cancelAnimationFrame(raf); raf = 0; last = 0; }
+    stage.classList.toggle('paused', !playing || staticMode);
+    btnPause.disabled = false;
+    if (staticMode) {
+      btnPause.textContent = '播放动画'; btnPause.setAttribute('aria-pressed', 'false');
+    } else if (ended) {
+      btnPause.textContent = '已完成'; btnPause.disabled = true; btnPause.setAttribute('aria-pressed', 'false');
+    } else {
+      btnPause.textContent = playing ? '暂停' : '继续';
+      btnPause.setAttribute('aria-pressed', String(!playing));
+    }
+  }
+  function startFrom0() {
+    staticMode = false; ended = false; t = 0; fired = {}; currentDigit = null;
+    for (var i = 0; i < sparks.length; i++) sparkPool.push(sparks[i]);
+    sparks.length = 0;
+    resetSpiral();
+    renderDOM(0);
+    if (ctx) renderCanvas(0, 0);
+    playing = true;
+    stage.dataset.phase = '';   // 让首帧 render 写入分段状态文案
+    sync();
+  }
+  function resize() {
+    var r = stage.getBoundingClientRect();
+    W = Math.max(1, r.width); HH = Math.max(1, r.height);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);        // 沿用现有 DPR 上限
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(HH * dpr);
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var tr = treeSvg.getBoundingClientRect();
+    var sc = Math.min(tr.width / 400, tr.height / 520);
+    TG.s = sc;
+    TG.ox = tr.left - r.left + (tr.width - 400 * sc) / 2;
+    TG.oy = tr.top - r.top + (tr.height - 520 * sc) / 2;
+    S = Math.min(W, HH) / 800;
+    horizon = HH * .78;
+    var count = Math.min(110, Math.max(44, Math.round(W / 5)));   // 沿用现有粒子数上限
+    while (spiral.length < count) spiral.push(mkSpiral());
+    if (spiral.length > count) spiral.length = count;
+    if (staticMode) applyStatic();
+    else if (!playing) {
+      render(t, 0);
+      if (ended) {
+        stage.dataset.phase = 'ended';
+        statusEl.textContent = '动画结束并定格：金色 2027 与水面倒影。可点击重播。';
+      }
+    }
+  }
+
+  try {
+    len1 = spiral1.getTotalLength ? spiral1.getTotalLength() : 0;
+    len2 = spiral2.getTotalLength ? spiral2.getTotalLength() : 0;
+  } catch (e) { len1 = len2 = 0; }
+
+  btnPause.addEventListener('click', function () {
+    userStarted = true;
+    if (staticMode || ended) { startFrom0(); return; }
+    playing = !playing; sync();
+  });
+  btnReplay.addEventListener('click', function () { userStarted = true; startFrom0(); });
+  document.addEventListener('visibilitychange', sync);
+  if (reduceMQ && reduceMQ.addEventListener) {
+    reduceMQ.addEventListener('change', function (e) {
+      if (userStarted) return;
+      if (e.matches) { staticMode = true; playing = false; resize(); sync(); }
+      else { startFrom0(); }
+    });
+  }
+  if (window.ResizeObserver) { new ResizeObserver(resize).observe(stage); }
+  else { window.addEventListener('resize', resize); }
+
+  resize();
+  if (staticMode) { applyStatic(); }
+  else { t = 0; playing = true; render(0, 0); }
+  sync();
+})();
+</script>
 </body>
 </html>

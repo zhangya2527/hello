@@ -299,8 +299,8 @@ body {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
-.paused .deco-anim { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .deco-anim { animation: none !important; } }
+.paused .deco-anim, .paused #lights { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .deco-anim, #lights { animation: none !important; } }
 
 /* ---------- 手机竖屏：树按宽度完整缩放，绝不裁切 ---------- */
 @media (orientation: portrait), (max-width: 700px) {
@@ -314,7 +314,7 @@ body {
   .controls button { padding: 9px 16px; }
 }
 </style>
-<noscript><style>.controls { display: none; } .deco-anim { animation: none !important; }</style></noscript>
+<noscript><style>.controls { display: none; } .deco-anim, #lights { animation: none !important; }</style></noscript>
 </head>
 <body>
 <main id="stage" data-phase="static" aria-label="代码，也可以这么浪漫：圣诞树与跨年动画">

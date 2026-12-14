@@ -1,0 +1,156 @@
+{
+  "entities": [
+    {
+      "name": "模板",
+      "note": "管理模板自身；语义名待委托方定名",
+      "attrs": [
+        {
+          "name": "组织所属资源",
+          "type": "选项",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "0：集团，1：业务单元，2：部门，3：人员，4：职责，5：角色，6：职能",
+          "term_id": null
+        },
+        {
+          "name": "模板名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "模板编码",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": false,
+          "default": null,
+          "note": "推定为标识符（CDM 推定，不作实现依据）",
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "模板属性对象",
+      "note": "定义组织属性元数据；语义名待委托方定名",
+      "attrs": [
+        {
+          "name": "标签",
+          "type": "文本",
+          "size": "-",
+          "required": false,
+          "searchable": true,
+          "default": null,
+          "note": "字段分组标签：同名标签的字段聚在一起渲染；原图转录取值 0：集团，1：业务单元，2：部门，3：人员，4：职责，5：角色，6：职能（与「组织所属资源」同列，疑转录串行，待核）",
+          "term_id": null
+        },
+        {
+          "name": "源",
+          "type": "选项",
+          "size": 2,
+          "required": true,
+          "searchable": false,
+          "default": null,
+          "note": "0：系统（＝预定义字段，系统固化的构造基础：禁删除、禁改名，可改大小／必填／可检索／默认值或绑定），1：自定义（用户按业务需要定义，支持增删改并走重名与引用校验）；代号码 CDM 推定",
+          "term_id": null
+        },
+        {
+          "name": "名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "数据类型",
+          "type": "选项",
+          "size": 64,
+          "required": true,
+          "searchable": false,
+          "default": null,
+          "note": "选项值照录（下拉显示顺序）：文本／数值／数组／地域／日期；源图底部裁切，其后取值不可辨待补。必填待核对（前序转录√/当前图疑似空白）",
+          "term_id": null
+        },
+        {
+          "name": "大小",
+          "type": "数值",
+          "size": 32,
+          "required": true,
+          "searchable": false,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "必填",
+          "type": "选项",
+          "size": 2,
+          "required": true,
+          "searchable": false,
+          "default": null,
+          "note": "0：是，1：否",
+          "term_id": null
+        },
+        {
+          "name": "是可检索的",
+          "type": "选项",
+          "size": 2,
+          "required": false,
+          "searchable": false,
+          "default": null,
+          "note": "0：是，1：否",
+          "term_id": null
+        },
+        {
+          "name": "默认值或绑定",
+          "type": "选项",
+          "size": 2,
+          "required": false,
+          "searchable": false,
+          "default": null,
+          "note": "0：组织实例（选系统已建的集团／业务单元／部门实例），1：用户实例（用户模块的用户实例），2：人员实例（组织模块的人员实例），3：默认值（手工填值），4：模板实例（取本模板库中模板，逐级选组织管模板配置→组织／职责／角色／职能管理→业务单元／部门），5：数据字典（取系统数据字典模块的字典值；选名称、存编码），6：URL链接或文件（点击时由用户二选一：手填为 URL、上传为文件）",
+          "term_id": null
+        },
+        {
+          "name": "描述",
+          "type": "文本",
+          "size": null,
+          "required": false,
+          "searchable": false,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "顺序",
+          "type": "数值",
+          "size": null,
+          "required": false,
+          "searchable": false,
+          "default": null,
+          "note": "隐藏属性（界面不显示）：同一标签下按 id 顺序渲染字段，决定属性字段的显示次序",
+          "term_id": null
+        }
+      ]
+    }
+  ],
+  "rels": [
+    {
+      "name": "模板—模板属性对象",
+      "from": "模板",
+      "from_card": "1",
+      "to": "模板属性对象",
+      "to_card": "0..n",
+      "note": "模板下设属性定义；基数取 0..n（CDM 最小可实现推定）"
+    }
+  ]
+}

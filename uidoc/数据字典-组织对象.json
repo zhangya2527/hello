@@ -1,0 +1,744 @@
+{
+  "entities": [
+    {
+      "name": "人员",
+      "note": "源＝委托方投放「人员」属性实例化表；末行「自定义／…」为占位（经模板配置），不建属性",
+      "attrs": [
+        {
+          "name": "人员所属组织",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织（外键）",
+          "term_id": null
+        },
+        {
+          "name": "人员编码",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "人员名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "人员任职信息",
+          "type": "集合",
+          "size": 2,
+          "required": true,
+          "searchable": null,
+          "default": "主职",
+          "note": "默认值列＝主职；备注 0：主职，1：兼职；指向任职信息（外键）",
+          "term_id": null
+        },
+        {
+          "name": "人员状态",
+          "type": "文本",
+          "size": 2,
+          "required": true,
+          "searchable": null,
+          "default": "0：有效",
+          "note": "备注 0：有效，2：历史（无 1，照录）",
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "职责组",
+      "note": "源＝委托方投放「职责组」属性实例化表；末行「自定义／…」占位不建属性",
+      "attrs": [
+        {
+          "name": "职责组所属组织",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织（外键）",
+          "term_id": null
+        },
+        {
+          "name": "上级职责组",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：职责组·数据字典；指向职责组自身（递归外键）",
+          "term_id": null
+        },
+        {
+          "name": "职责组类型",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": "0：业务类型，1：管理类型",
+          "term_id": null
+        },
+        {
+          "name": "职责组名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "职责组编码",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "职责组描述",
+          "type": "文本",
+          "size": 500,
+          "required": null,
+          "searchable": null,
+          "default": null,
+          "note": null,
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "职责",
+      "note": "源＝委托方投放「职责」属性实例化表；末行「自定义／…」占位不建属性",
+      "attrs": [
+        {
+          "name": "职责所属组织",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织（外键）",
+          "term_id": null
+        },
+        {
+          "name": "职责所属职责组",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：职责·数据字典；指向职责组（外键）。源件备注写「职责·数据字典」，疑为「职责组·数据字典」，照录待核",
+          "term_id": null
+        },
+        {
+          "name": "职责类型",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": null,
+          "default": "无",
+          "note": "0：业务类型，1：管理类型；默认值列＝无",
+          "term_id": null
+        },
+        {
+          "name": "职责名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "职责编码",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "职责状态",
+          "type": "文本",
+          "size": 2,
+          "required": true,
+          "searchable": null,
+          "default": "启用",
+          "note": "0：有效，1：禁用；默认值列＝启用",
+          "term_id": null
+        },
+        {
+          "name": "职责功能权限",
+          "type": "集合",
+          "size": "-",
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": "数据源：系统已开发完成的功能清单（指向外部功能对象，非本模型实体）",
+          "term_id": null
+        },
+        {
+          "name": "职责描述",
+          "type": "文本",
+          "size": 500,
+          "required": null,
+          "searchable": null,
+          "default": null,
+          "note": null,
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "组织",
+      "note": "组织模块组织对象字段定义；组织类型取值 0集团／1业务单元／3部门，各类型字段同构（委托方 2026-12-12 裁决）；源件末行「自定义」为占位，自定义字段经模板配置，不属固定字段",
+      "attrs": [
+        {
+          "name": "组织所属组织",
+          "type": "文本",
+          "size": 1000,
+          "required": false,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织自身（外键型，按多对一建模）",
+          "term_id": null
+        },
+        {
+          "name": "组织类型",
+          "type": "文本",
+          "size": 64,
+          "required": false,
+          "searchable": false,
+          "default": null,
+          "note": "取值：0：集团，1：业务单元，3：部门（无 2，照录）；数据源：组织模板配置",
+          "term_id": null
+        },
+        {
+          "name": "组织名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "组织编码",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "源件默认值列＝「无」，即无默认值",
+          "term_id": null
+        },
+        {
+          "name": "组织职能",
+          "type": "集合",
+          "size": "-",
+          "required": false,
+          "searchable": false,
+          "default": null,
+          "note": "ER 图（组织管理业务数据模型）标「集合」；照委托方页面勘误 2026-12-13 由文本改集合；数据来源：组织模板配置-数据字典",
+          "term_id": null
+        },
+        {
+          "name": "组织描述",
+          "type": "文本",
+          "size": 2,
+          "required": true,
+          "searchable": false,
+          "default": null,
+          "note": "源件：大小 2、必填、默认值列＝「0：启用，1：禁用」；与字段名语义不符，疑为组织状态位，照录待核对",
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "用户",
+      "note": "源＝委托方投放「用户」属性实例化表；末行「自定义／…」占位不建属性",
+      "attrs": [
+        {
+          "name": "用户所属组织",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织（外键）",
+          "term_id": null
+        },
+        {
+          "name": "用户名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "用户编码",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "用户状态",
+          "type": "文本",
+          "size": 2,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "0：启用，1：禁用，3：锁定；源件备注「特别注意：用户状态与人员状态维进」语义不明，照录待核",
+          "term_id": null
+        },
+        {
+          "name": "用户角色",
+          "type": "集合",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：角色·业务类型·数据字典；指向角色（外键）",
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "管理员用户",
+      "note": "源＝委托方投放「管理员用户」属性实例化表；末行「自定义／…」占位不建属性",
+      "attrs": [
+        {
+          "name": "用户所属组织",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织（外键）",
+          "term_id": null
+        },
+        {
+          "name": "管理员所属管理员",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：管理员·数据字典；指向管理员自身（递归外键）",
+          "term_id": null
+        },
+        {
+          "name": "用户名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "用户编码",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "用户状态",
+          "type": "文本",
+          "size": 2,
+          "required": true,
+          "searchable": true,
+          "default": "0：启用",
+          "note": "0：启用，1：禁用，3：锁定；默认值列＝0：启用；源件备注「特别注意：用户状态与人员状态维进」照录待核",
+          "term_id": null
+        },
+        {
+          "name": "用户角色",
+          "type": "集合",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：角色·业务管理类型·数据字典（源件写「业务管理类型」，与用户表「业务类型」用字不同，照录待核）；指向角色（外键）",
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "角色",
+      "note": "源＝委托方投放「角色」属性实例化表；末行「自定义／…」占位不建属性",
+      "attrs": [
+        {
+          "name": "角色所属组织",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织（外键）",
+          "term_id": null
+        },
+        {
+          "name": "角色所属角色组",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": "数据来源：角色组·数据字典；指向角色组（外键）",
+          "term_id": null
+        },
+        {
+          "name": "角色类型",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": "0：业务类型，1：管理类型",
+          "term_id": null
+        },
+        {
+          "name": "角色名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "角色编码",
+          "type": "文本",
+          "size": 16,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "委托方 2026-12-13 裁决：编码位数为 16 位（源件标 2 系笔误，已改）",
+          "term_id": null
+        },
+        {
+          "name": "角色职责",
+          "type": "集合",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：职责·数据字典；指向职责（外键）",
+          "term_id": null
+        },
+        {
+          "name": "角色状态",
+          "type": "文本",
+          "size": 2,
+          "required": true,
+          "searchable": null,
+          "default": "0：启用",
+          "note": "0：有效，1：禁用；默认值列＝0：启用",
+          "term_id": null
+        },
+        {
+          "name": "角色数据授权",
+          "type": "集合",
+          "size": "-",
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织（外键）",
+          "term_id": null
+        },
+        {
+          "name": "角色描述",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": null,
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "角色组",
+      "note": "源＝委托方投放「角色组」属性实例化表；末行「自定义／…」占位不建属性",
+      "attrs": [
+        {
+          "name": "角色组所属组织",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": "数据来源：组织·数据字典；指向组织（外键）",
+          "term_id": null
+        },
+        {
+          "name": "上级角色组",
+          "type": "文本",
+          "size": "-",
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": "数据来源：职责组·数据字典（源件写职责组，疑为角色组，照录待核）；指向角色组自身（递归外键）",
+          "term_id": null
+        },
+        {
+          "name": "角色组类型",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": null,
+          "default": null,
+          "note": "0：业务类型，1：管理类型",
+          "term_id": null
+        },
+        {
+          "name": "角色组名称",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "角色组编码",
+          "type": "文本",
+          "size": 64,
+          "required": true,
+          "searchable": true,
+          "default": null,
+          "note": null,
+          "term_id": null
+        },
+        {
+          "name": "角色组描述",
+          "type": "文本",
+          "size": 500,
+          "required": null,
+          "searchable": null,
+          "default": null,
+          "note": null,
+          "term_id": null
+        }
+      ]
+    },
+    {
+      "name": "任职信息",
+      "note": "源＝委托方投放「系统对象模型」ER 图中「任职信息」实体；9 张属性实例化表无独立任职信息表，依 EXP-229/230 补建以承载任职外键。委托方 2026-12-13 裁决：任职信息为人员的属性、不属其他实例（用户／管理员用户）信息，故仅由人员.人员任职信息引用，并保留指向组织（任职组织结构）。字段照 ER 图：编码／任职组织结构／类型，均标「字符」；大小／必填／可检索源图未标，留 null/- 不臆断",
+      "attrs": [
+        {
+          "name": "编码",
+          "type": "文本",
+          "size": "-",
+          "required": null,
+          "searchable": null,
+          "default": null,
+          "note": "ER 图标「字符」；大小等未标，照录待核",
+          "term_id": null
+        },
+        {
+          "name": "任职组织结构",
+          "type": "文本",
+          "size": "-",
+          "required": null,
+          "searchable": null,
+          "default": null,
+          "note": "ER 图标「字符」；指向组织（外键，按字段语义推定）",
+          "term_id": null
+        },
+        {
+          "name": "类型",
+          "type": "文本",
+          "size": "-",
+          "required": null,
+          "searchable": null,
+          "default": null,
+          "note": "ER 图标「字符」；取值 0：主职，1：兼职（据外键字段默认值推定，待核）",
+          "term_id": null
+        }
+      ]
+    }
+  ],
+  "rels": [
+    {
+      "name": "组织—上级组织",
+      "from": "组织",
+      "from_card": "1",
+      "to": "组织",
+      "to_card": "0..n",
+      "note": "承载字段：子端 组织.组织所属组织 ↔ 父端 组织.系统内部id（递归联系）；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "职责组—上级职责组",
+      "from": "职责组",
+      "from_card": "1",
+      "to": "职责组",
+      "to_card": "0..n",
+      "note": "承载字段：子端 职责组.上级职责组 ↔ 父端 职责组.系统内部id（递归）；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "角色组—上级角色组",
+      "from": "角色组",
+      "from_card": "1",
+      "to": "角色组",
+      "to_card": "0..n",
+      "note": "承载字段：子端 角色组.上级角色组 ↔ 父端 角色组.系统内部id（递归）；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "管理员用户—上级管理员",
+      "from": "管理员用户",
+      "from_card": "1",
+      "to": "管理员用户",
+      "to_card": "0..n",
+      "note": "承载字段：子端 管理员用户.管理员所属管理员 ↔ 父端 管理员用户.系统内部id（递归）；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "组织—人员",
+      "from": "组织",
+      "from_card": "1",
+      "to": "人员",
+      "to_card": "0..n",
+      "note": "承载字段：人员.人员所属组织 ↔ 组织.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "组织—职责组",
+      "from": "组织",
+      "from_card": "1",
+      "to": "职责组",
+      "to_card": "0..n",
+      "note": "承载字段：职责组.职责组所属组织 ↔ 组织.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "组织—职责",
+      "from": "组织",
+      "from_card": "1",
+      "to": "职责",
+      "to_card": "0..n",
+      "note": "承载字段：职责.职责所属组织 ↔ 组织.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "组织—用户",
+      "from": "组织",
+      "from_card": "1",
+      "to": "用户",
+      "to_card": "0..n",
+      "note": "承载字段：用户.用户所属组织 ↔ 组织.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "组织—管理员用户",
+      "from": "组织",
+      "from_card": "1",
+      "to": "管理员用户",
+      "to_card": "0..n",
+      "note": "承载字段：管理员用户.用户所属组织 ↔ 组织.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "组织—角色",
+      "from": "组织",
+      "from_card": "1",
+      "to": "角色",
+      "to_card": "0..n",
+      "note": "承载字段：角色.角色所属组织 ↔ 组织.系统内部id；另 角色.角色数据授权 ↔ 组织.系统内部id（同一实体对两字段）；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "组织—角色组",
+      "from": "组织",
+      "from_card": "1",
+      "to": "角色组",
+      "to_card": "0..n",
+      "note": "承载字段：角色组.角色组所属组织 ↔ 组织.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "职责组—职责",
+      "from": "职责组",
+      "from_card": "1",
+      "to": "职责",
+      "to_card": "0..n",
+      "note": "承载字段：职责.职责所属职责组 ↔ 职责组.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "角色组—角色",
+      "from": "角色组",
+      "from_card": "1",
+      "to": "角色",
+      "to_card": "0..n",
+      "note": "承载字段：角色.角色所属角色组 ↔ 角色组.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "职责—角色",
+      "from": "职责",
+      "from_card": "1",
+      "to": "角色",
+      "to_card": "0..n",
+      "note": "承载字段：角色.角色职责 ↔ 职责.系统内部id（职责被 0..n 角色引用）；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "角色—用户",
+      "from": "角色",
+      "from_card": "1",
+      "to": "用户",
+      "to_card": "0..n",
+      "note": "承载字段：用户.用户角色 ↔ 角色.系统内部id（角色被 0..n 用户引用）；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "角色—管理员用户",
+      "from": "角色",
+      "from_card": "1",
+      "to": "管理员用户",
+      "to_card": "0..n",
+      "note": "承载字段：管理员用户.用户角色 ↔ 角色.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "任职信息—人员",
+      "from": "任职信息",
+      "from_card": "0..n",
+      "to": "人员",
+      "to_card": "1",
+      "note": "承载字段：人员.人员任职信息 ↔ 任职信息.系统内部id（任职信息为人员的属性，仅人员持有引用；裁决 2026-12-13）；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    },
+    {
+      "name": "任职信息—组织",
+      "from": "任职信息",
+      "from_card": "0..n",
+      "to": "组织",
+      "to_card": "1",
+      "note": "承载字段：任职信息.任职组织结构 ↔ 组织.系统内部id；目标端＝系统内部id（系统键值，非编码；编码为业务属性，前端显示名称）"
+    }
+  ]
+}
